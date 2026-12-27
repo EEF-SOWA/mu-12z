@@ -1,5 +1,7 @@
 # EON-Vari mu DSP (Tube-comp)
 
+**English** | [한국어](README.ko.md)
+
 EON-Vari mu DSP is a variable-mu tube compressor plug-in by EON Audio. It pairs
 a log-domain feedback/feedforward compressor with a Wave Digital Filter (WDF)
 12AX7 triode stage whose grid bias tracks per-sample gain reduction, followed
