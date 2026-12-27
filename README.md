@@ -118,20 +118,19 @@ until tested in a live DAW session.
 
 ## License and third-party dependencies
 
-A root `LICENSE` file has not yet been added to this repository; check with
-the repository owner before redistributing binaries or source.
+EON-Vari mu DSP (Tube-comp) is licensed under the GNU Affero General Public
+License v3.0 (AGPLv3). See [LICENSE](LICENSE) for details.
 
 Build dependencies fetched by CMake:
 
-- **JUCE 9.0.2** (pinned archive in `CMakeLists.txt`; subject to JUCE / AGPLv3
-  or commercial licensing terms)
+- **JUCE 9.0.2** (pinned archive in `CMakeLists.txt`; used under GNU AGPLv3)
 - **`eon-platform` (`v0.1.6`)** (pinned in `cmake/Platform.cmake`)
 - **`melatonin_inspector`** (MIT; linked in Debug builds only, excluded from
   Release bundles)
 
 ## Known limitations
 
-- No root `LICENSE` or `THIRD_PARTY_NOTICES.md` file is currently present.
+- No `THIRD_PARTY_NOTICES.md` file is currently present.
 - Local builds are ad-hoc signed and not notarized with an Apple Developer ID.
 - The `antiAlias` parameter (`Oversampling` / `ADAA` for the `Fast` circuit
   model) is exposed to DAW automation and presets rather than the main faceplate.

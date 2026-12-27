@@ -91,17 +91,17 @@ macOS ZIP 패키징 및 `~/Library/Audio/Plug-Ins` 설치 방법은 [Packaging/R
 
 ## 라이선스 및 서드파티 의존성
 
-현재 이 저장소에는 루트 `LICENSE` 파일이 아직 추가되어 있지 않으므로, 바이너리 또는 소스 코드를 재배포하기 전에 저장소 소유자와 확인하시기 바랍니다.
+EON-Vari mu DSP (Tube-comp)는 GNU Affero General Public License v3.0(AGPLv3) 라이선스 하에 배포됩니다. 자세한 내용은 [LICENSE](LICENSE)를 참고하시기 바랍니다.
 
 CMake로 내려받는 빌드 의존성:
 
-- **JUCE 9.0.2** (`CMakeLists.txt`에 아카이브 고정; JUCE / AGPLv3 또는 상용 라이선스 조항 적용)
+- **JUCE 9.0.2** (`CMakeLists.txt`에 아카이브 고정; GNU AGPLv3 라이선스 하에 사용)
 - **`eon-platform` (`v0.1.6`)** (`cmake/Platform.cmake`에 고정)
 - **`melatonin_inspector`** (MIT; Debug 빌드에만 링크되며 Release 번들에서는 제외)
 
 ## 알려진 제한 사항
 
-- 현재 루트 `LICENSE` 및 `THIRD_PARTY_NOTICES.md` 파일이 없습니다.
+- 현재 `THIRD_PARTY_NOTICES.md` 파일이 없습니다.
 - 로컬 빌드는 ad-hoc 서명만 적용되어 있으며 Apple Developer ID 공증은 되어 있지 않습니다.
 - `antiAlias` 파라미터(`Fast` 회로 모델의 `Oversampling` / `ADAA` 선택)는 메인 페이스플레이트 대신 DAW 오토메이션 및 프리셋을 통해 노출됩니다.
 - 업데이트된 페이스플레이트에 대한 실제 DAW 호스트 로드 및 청음 검증이 남아 있습니다.
