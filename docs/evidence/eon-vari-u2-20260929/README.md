@@ -11,7 +11,7 @@ U2(미터 업그레이드)가 반영된 설치 VST3에 대해 EON `soundcraft` /
 - host SHA-256: `e9c368a865225852437eeabd0e2b2bc5ef33c1234d1c3706c1e36c49053f6fc9`
 - soundcraft 0.2.0 (git `ee5f9ae`), measurement algorithm `0.3.0`
 - 매니페스트 SHA-256 (soundcraft canonical 보고값): `ba1361cf745e94797e2c0a28643806062c3adc26978a27bbd57320600038d89f`
-  (파일 자체 SHA-256: `e2c309de5e2a1798c42737c96fa138c66113af7c8588df9a538e744c7b60fc97` — 소스는 동일, soundcraft는 정규화된 해시를 보고)
+  (파일 자체 SHA-256: `0c60a01724960377797434b0398ed12de972ebe28b43013d7c145ccace3a938e` — 소스는 동일, soundcraft는 정규화된 해시를 보고)
 - 계약 / run_id: `336be71cebf02b8b464ebacae3881159e772095423d566e2ca20abd7043ecf9e`
 - 48 kHz, 512 frames, stereo, effect (2 in / 2 out)
 

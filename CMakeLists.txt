@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
-set(JUCE_DIR "/Users/sungha/JUCE" CACHE PATH "Local JUCE checkout; set empty to fetch JUCE instead")
+set(JUCE_DIR "$ENV{JUCE_DIR}" CACHE PATH "Local JUCE checkout; set empty to fetch JUCE instead")
 if(JUCE_DIR)
     add_subdirectory(${JUCE_DIR} JUCE)
 else()
@@ -29,8 +29,8 @@ FetchContent_Declare(melatonin_inspector
 FetchContent_MakeAvailable(melatonin_inspector)
 
 juce_add_plugin(eonchild
-    COMPANY_NAME "EEF LABs"
-    COMPANY_COPYRIGHT "Copyright (c) 2026 EEF LABs"
+    COMPANY_NAME "EON Audio"
+    COMPANY_COPYRIGHT "Copyright (c) 2026 EON Audio"
     BUNDLE_ID com.eeflabs.eonchild
     PLUGIN_MANUFACTURER_CODE EEFL
     PLUGIN_CODE Eonc

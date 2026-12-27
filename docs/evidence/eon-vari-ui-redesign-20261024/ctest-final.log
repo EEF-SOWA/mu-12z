@@ -1,4 +1,4 @@
-Test project /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci
+Test project ~/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci
       Start  1: dsp_sanity
  1/15 Test  #1: dsp_sanity .......................   Passed    0.28 sec
       Start  2: compressor_sanity

@@ -2,12 +2,12 @@ Random seed: 0x7524a2
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/VST3/EON-Vari mu DSP.vst3...
+Starting tests in: pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/VST3/EON-Vari mu DSP.vst3...
 Num plugins found: 1
 
 Testing plugin: VST3-EON-Vari mu DSP-33aefc0e-f73b0321
 EEF LABs: EON-Vari mu DSP v0.1.0
-Completed tests in pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/VST3/EON-Vari mu DSP.vst3
+Completed tests in pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/VST3/EON-Vari mu DSP.vst3
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)

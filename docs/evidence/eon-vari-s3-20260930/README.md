@@ -91,6 +91,6 @@ JUCE의 rate-correct 바이쿼드로 교체했고, 192 kHz에서도 15 kHz -0.39
     ctest --test-dir build --output-on-failure
     ./build/eonchild_SoundBaseline            # S3 표 포함 전체 출력
     ./build/eonchild_EditorSnapshot /tmp/eon-ui-iron-1180.png 1180 820
-    /Users/sungha/Documents/Codex/soundcraft/bin/soundcraft run \
+    ~/Documents/Codex/soundcraft/bin/soundcraft run \
         build/eon-vari-smoke.json --out build/eon-vari-smoke-s3-report.json --json
     auval -v aufx Eonc Eonn

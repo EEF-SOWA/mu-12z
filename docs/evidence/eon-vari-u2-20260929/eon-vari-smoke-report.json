@@ -1,5 +1,5 @@
 {
-  "binary": "/Users/sungha/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3/Contents/MacOS/EON-Vari mu DSP",
+  "binary": "~/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3/Contents/MacOS/EON-Vari mu DSP",
   "binary_sha256": "a454dc3e146d4c15c34d6f4aca658c616bc564dbbcb0ac8e11d91ded49488b43",
   "contract_file_sha256": "965fcce8c688fcb99e81f6df27ba5eaf2bea4eb6bf5fe5f2a4220e96a6fd4254",
   "contract_sha256": "336be71cebf02b8b464ebacae3881159e772095423d566e2ca20abd7043ecf9e",
@@ -96,7 +96,7 @@
       },
       "host": {
         "juce_version": "9.0.1",
-        "path": "/Users/sungha/Documents/Codex/soundcraft/build/eonqc-host/bin/eonqc-host",
+        "path": "~/Documents/Codex/soundcraft/build/eonqc-host/bin/eonqc-host",
         "sha256": "e9c368a865225852437eeabd0e2b2bc5ef33c1234d1c3706c1e36c49053f6fc9",
         "version": "eonqc-host 0.5.0; JUCE v9.0.1"
       },

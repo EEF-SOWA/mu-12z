@@ -2,8 +2,8 @@
   "schema_version": 1,
   "plugin": "EON-Vari mu DSP",
   "format": "VST3",
-  "bundle": "/Users/sungha/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3",
-  "binary": "/Users/sungha/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3/Contents/MacOS/EON-Vari mu DSP",
+  "bundle": "~/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3",
+  "binary": "~/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3/Contents/MacOS/EON-Vari mu DSP",
   "sample_rates": [
     48000
   ],

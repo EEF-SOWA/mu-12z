@@ -2,12 +2,12 @@ Random seed: 0x2ad93f9
 Validation started
 Strictness level: 10
 -----------------------------------------------------------------
-Starting tests in: pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/AU/EON-Vari mu DSP.component...
+Starting tests in: pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/AU/EON-Vari mu DSP.component...
 Num plugins found: 1
 
 Testing plugin: AudioUnit-EON-Vari mu DSP-bf72e2ba-615f4e57
 EEF LABs: EON-Vari mu DSP v0.1.0
-Completed tests in pluginval / Scan for plugins located in: /Users/sungha/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/AU/EON-Vari mu DSP.component
+Completed tests in pluginval / Scan for plugins located in: ~/Desktop/EON LLM wiki/EON Audio Plugin/Tube comp/build-ci/eonchild_artefacts/Release/AU/EON-Vari mu DSP.component
 -----------------------------------------------------------------
 Starting tests in: pluginval / Open plugin (cold)...
 Completed tests in pluginval / Open plugin (cold)
