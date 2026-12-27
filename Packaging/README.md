@@ -1,13 +1,13 @@
 # macOS AU/VST3 packaging
 
-The packaging script builds the current `EON-Vari mu DSP` AU and VST3,
+The packaging script builds the current `MU-12Z` AU and VST3,
 copies both bundles into a temporary staging directory, signs and verifies the
 staged copies, installs them into the current user's plugin folders, and creates
 a timestamped ZIP plus SHA-256 checksum under `Packaging/dist/`.
 
-Each ZIP contains a double-click installer (`Install EON-Vari mu DSP.command`)
+Each ZIP contains a double-click installer (`Install MU-12Z.command`)
 and `README.txt` with a manual-install fallback. The installer replaces only
-the matching EON-Vari mu DSP AU and VST3 bundles in the current user's Audio
+the matching MU-12Z AU and VST3 bundles in the current user's Audio
 Plug-Ins folders.
 
 ## Local prototype package

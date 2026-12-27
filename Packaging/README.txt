@@ -1,5 +1,5 @@
-EON-Vari mu DSP - Install notes
-===============================
+MU-12Z - Install notes
+======================
 
 English first. 한국어 안내는 아래에 있습니다.
 
@@ -11,13 +11,13 @@ Supported system: Apple Silicon Macs (arm64)
 
 AUTOMATIC INSTALL (macOS)
 -------------------------
-1. Double-click "Install EON-Vari mu DSP.command".
+1. Double-click "Install MU-12Z.command".
 2. No administrator password is required.
 3. When installation completes, restart or rescan your DAW.
 
 The installer replaces these two bundles without asking:
-  ~/Library/Audio/Plug-Ins/Components/EON-Vari mu DSP.component
-  ~/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3
+  ~/Library/Audio/Plug-Ins/Components/MU-12Z.component
+  ~/Library/Audio/Plug-Ins/VST3/MU-12Z.vst3
 
 It does not remove or modify any differently named plug-ins.
 
@@ -27,9 +27,9 @@ choose Open, or use System Settings > Privacy & Security > Open Anyway.
 MANUAL INSTALL (macOS)
 ----------------------
 1. Quit every DAW.
-2. Copy "AU/EON-Vari mu DSP.component" and "VST3/EON-Vari mu DSP.vst3" to the
+2. Copy "AU/MU-12Z.component" and "VST3/MU-12Z.vst3" to the
    matching folders below.
-3. Choose Replace if Finder asks about an existing EON-Vari mu DSP file.
+3. Choose Replace if Finder asks about an existing MU-12Z file.
 4. Restart or rescan your DAW.
 
 macOS INSTALL PATHS
@@ -60,7 +60,7 @@ Unsigned or ad-hoc signed builds can be blocked. If you trust the download:
   2. Run this in Terminal on the installed bundle only:
        xattr -cr <path/to/plugin>
      Example:
-       xattr -cr "$HOME/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3"
+       xattr -cr "$HOME/Library/Audio/Plug-Ins/VST3/MU-12Z.vst3"
      Add sudo in front for bundles in /Library.
 Then restart your DAW or rescan plug-ins.
 This removes the macOS download check for that bundle.
@@ -91,13 +91,13 @@ Restart or rescan your DAW after copying.
 
 자동 설치 (macOS)
 -----------------
-1. "Install EON-Vari mu DSP.command"를 더블 클릭합니다.
+1. "Install MU-12Z.command"를 더블 클릭합니다.
 2. 관리자 암호는 필요하지 않습니다.
 3. 설치가 끝나면 DAW를 다시 시작하거나 플러그인을 다시 스캔합니다.
 
 설치 스크립트는 다음 두 번들을 확인 없이 교체합니다.
-  ~/Library/Audio/Plug-Ins/Components/EON-Vari mu DSP.component
-  ~/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3
+  ~/Library/Audio/Plug-Ins/Components/MU-12Z.component
+  ~/Library/Audio/Plug-Ins/VST3/MU-12Z.vst3
 
 이름이 다른 플러그인은 삭제하거나 변경하지 않습니다.
 
@@ -107,9 +107,9 @@ macOS가 스크립트 실행을 막으면 설치 파일을 Control-클릭하고 
 수동 설치 (macOS)
 -----------------
 1. 모든 DAW를 종료합니다.
-2. "AU/EON-Vari mu DSP.component"와 "VST3/EON-Vari mu DSP.vst3"를 아래의 해당
+2. "AU/MU-12Z.component"와 "VST3/MU-12Z.vst3"를 아래의 해당
    폴더에 복사합니다.
-3. 기존 EON-Vari mu DSP 파일이 있다고 Finder가 물으면 대치를 선택합니다.
+3. 기존 MU-12Z 파일이 있다고 Finder가 물으면 대치를 선택합니다.
 4. DAW를 다시 시작하거나 플러그인을 다시 스캔합니다.
 
 macOS 설치 경로
@@ -141,7 +141,7 @@ macOS가 플러그인을 차단할 때 (GATEKEEPER)
   2. 터미널에서 설치한 번들에만 아래 명령을 실행합니다.
        xattr -cr <path/to/plugin>
      예:
-       xattr -cr "$HOME/Library/Audio/Plug-Ins/VST3/EON-Vari mu DSP.vst3"
+       xattr -cr "$HOME/Library/Audio/Plug-Ins/VST3/MU-12Z.vst3"
      /Library에 설치한 번들은 명령 앞에 sudo를 붙입니다.
 그런 다음 DAW를 다시 시작하거나 플러그인을 다시 스캔하세요.
 이 명령은 해당 번들에 대한 macOS의 다운로드 검사를 해제합니다.

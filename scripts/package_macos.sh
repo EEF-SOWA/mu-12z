@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BUILD_DIR="${PROJECT_DIR}/build"
-PRODUCT_NAME="EON-Vari mu DSP"
+PRODUCT_NAME="MU-12Z"
 SIGN_MODE="adhoc"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 SKIP_BUILD=0
@@ -20,7 +20,7 @@ Build, sign, verify, install, and package the EON AU/VST3 bundles.
 
 Options:
   --build-dir PATH       CMake build directory (default: ./build)
-  --product-name NAME    Bundle name (default: EON-Vari mu DSP)
+  --product-name NAME    Bundle name (default: MU-12Z)
   --sign MODE            adhoc, developer-id, or none (default: adhoc)
   --identity NAME        Developer ID Application identity
   --skip-build           Use existing build artifacts
@@ -113,7 +113,7 @@ for bundle in "${AU_SOURCE}" "${VST3_SOURCE}"; do
     }
 done
 
-STAGING_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/eon-vari-mu-package.XXXXXX")"
+STAGING_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/mu-12z-package.XXXXXX")"
 cleanup() {
     rm -rf "${STAGING_ROOT}"
 }
@@ -123,7 +123,7 @@ SAFE_PRODUCT_NAME="${PRODUCT_NAME// /-}"
 PAYLOAD_ROOT="${STAGING_ROOT}/${SAFE_PRODUCT_NAME}-macOS"
 STAGING_AU_DIR="${PAYLOAD_ROOT}/AU"
 STAGING_VST3_DIR="${PAYLOAD_ROOT}/VST3"
-INSTALLER_TEMPLATE="${PROJECT_DIR}/Packaging/Install EON-Vari mu DSP.command"
+INSTALLER_TEMPLATE="${PROJECT_DIR}/Packaging/Install MU-12Z.command"
 README_TEMPLATE="${PROJECT_DIR}/Packaging/README.txt"
 [[ -f "${INSTALLER_TEMPLATE}" ]] || { echo "Missing installer template: ${INSTALLER_TEMPLATE}" >&2; exit 1; }
 [[ -f "${README_TEMPLATE}" ]] || { echo "Missing README template: ${README_TEMPLATE}" >&2; exit 1; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PRODUCT_NAME="EON-Vari mu DSP"
+PRODUCT_NAME="MU-12Z"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 AU_SOURCE="${SCRIPT_DIR}/AU/${PRODUCT_NAME}.component"

@@ -1,4 +1,4 @@
-# Tube comp / eonchild
+# MU-12Z (eonchild)
 
 - `CMakeLists.txt`가 JUCE 경로와 CTest 대상을 정의한다. DSP는 `Source/DSP/`, 플러그인·UI는 `Source/`, 회귀 검사는 `Tests/`에 있다.
 - CMake의 `JUCE_DIR` 기본값은 환경 변수 `JUCE_DIR`이다. 환경 변수가 없거나 `-DJUCE_DIR=`(빈 값)로 설정하면 고정된 JUCE 9.0.2를 받아 쓴다. DSP 변경 후 해당 테스트를 빌드하고 `ctest --test-dir <빌드 디렉터리> --output-on-failure`를 실행한다.

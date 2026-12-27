@@ -1,0 +1,54 @@
+name: Release Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload to (created if missing)
+        required: false
+        default: v0.1.0
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag || 'v0.1.0' }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # Static MSVC runtime, so users do not need the VC++ redistributable.
+      - name: Configure
+        run: >
+          cmake -S . -B build -A x64 -DJUCE_DIR= -DEON_BUILD_TOOLS=OFF
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+
+      - name: Build
+        run: cmake --build build --config Release --target eonchild_VST3 eonchild_Standalone --parallel
+
+      - name: Package
+        run: |
+          stage=MU-12Z-Windows-x64
+          artefacts=build/eonchild_artefacts/Release
+          mkdir "$stage"
+          cp -R "$artefacts/VST3/MU-12Z.vst3" "$stage/"
+          if [[ -f "$artefacts/Standalone/MU-12Z.exe" ]]; then
+            cp "$artefacts/Standalone/MU-12Z.exe" "$stage/"
+          fi
+          cp LICENSE docs/INSTALL.txt "$stage/"
+          7z a -tzip "$stage.zip" "$stage"
+
+      - name: Upload to release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "MU-12Z $TAG" --notes ""
+          gh release upload "$TAG" MU-12Z-Windows-x64.zip --clobber

@@ -971,7 +971,7 @@ void TubeCompAudioProcessorEditor::paintPanel (juce::Graphics& g)
         auto plateText = plate.reduced (static_cast<float> (space16), 0.0f);
         g.setColour (plateInk);
         g.setFont (juce::FontOptions (fontTitle, juce::Font::italic | juce::Font::bold));
-        g.drawText ("EON-Vari mu DSP", plateText.removeFromLeft (plateText.getWidth() * 0.36f),
+        g.drawText ("MU-12Z", plateText.removeFromLeft (plateText.getWidth() * 0.36f),
                     juce::Justification::centredLeft);
 
         g.setColour (plateSubInk);

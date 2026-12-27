@@ -16,7 +16,7 @@ jobs:
   plugin-ci:
     uses: eefsowa-source/eon-ci/.github/workflows/reusable-ci.yml@0e381ce34845c49c59b581e015bfa709ebd5549b
     with:
-      product_name: "EON-Vari mu DSP"
+      product_name: "MU-12Z"
       plugin_target: eonchild
       au_type: aufx
       au_subtype: Eonc

@@ -1,5 +1,5 @@
 /*
-    Offline sound baseline for EON-Vari mu DSP.
+    Offline sound baseline for MU-12Z.
 
     Measures the real plugin chain (the harness links the plugin's own shared
     code, it does not re-implement it) and prints three tables:
