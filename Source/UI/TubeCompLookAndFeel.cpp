@@ -1,450 +1,493 @@
 #include "TubeCompLookAndFeel.h"
 
-#include <algorithm>
+#include <BinaryData.h>
 #include <cmath>
 
 namespace
 {
     using namespace TubeCompTokens;
+
+    struct PanelTypefaces
+    {
+        juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor (
+            BinaryData::JostMedium_ttf, BinaryData::JostMedium_ttfSize);
+        juce::Typeface::Ptr strong = juce::Typeface::createSystemTypefaceFor (
+            BinaryData::JostSemiBold_ttf, BinaryData::JostSemiBold_ttfSize);
+    };
+
+    juce::Rectangle<float> circle (juce::Point<float> centre, float radius)
+    {
+        return juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre);
+    }
+
+    /** Gradient across a round part from its lit edge to its shaded edge. */
+    juce::ColourGradient lit (juce::Point<float> centre, float radius, juce::Colour light, juce::Colour shade)
+    {
+        const auto towardsLamp = centre.getPointOnCircumference (radius, lightAngleRadians) - centre;
+        return { light, centre + towardsLamp, shade, centre - towardsLamp, false };
+    }
+
+    void fillLitCircle (juce::Graphics& g, juce::Point<float> centre, float radius,
+                        juce::Colour light, juce::Colour shade)
+    {
+        g.setGradientFill (lit (centre, radius, light, shade));
+        g.fillEllipse (circle (centre, radius));
+    }
+
+    /** Bevel: catches the lamp on the upper left, falls dark on the lower right. */
+    void strokeBevel (juce::Graphics& g, const juce::Path& outline, juce::Point<float> centre,
+                      float radius, float strength, float thickness)
+    {
+        auto bevel = lit (centre, radius, juce::Colours::white.withAlpha (strength),
+                          juce::Colours::black.withAlpha (0.55f));
+        bevel.addColour (0.42, juce::Colours::white.withAlpha (strength * 0.12f));
+        g.setGradientFill (bevel);
+        g.strokePath (outline, juce::PathStrokeType (thickness));
+    }
+
+    void strokeBevelCircle (juce::Graphics& g, juce::Point<float> centre, float radius,
+                            float strength, float thickness)
+    {
+        juce::Path outline;
+        outline.addEllipse (circle (centre, radius));
+        strokeBevel (g, outline, centre, radius, strength, thickness);
+    }
+
+    void drawCastShadow (juce::Graphics& g, juce::Point<float> centre, float radius)
+    {
+        const auto away = centre.getPointOnCircumference (radius * 0.24f,
+                                                          lightAngleRadians + juce::MathConstants<float>::pi);
+        const float reach = radius * 1.30f;
+        juce::ColourGradient shadow (juce::Colours::black.withAlpha (0.62f), away,
+                                     juce::Colours::transparentBlack, away.translated (reach, 0.0f), true);
+        shadow.addColour (0.70, juce::Colours::black.withAlpha (0.42f));
+        g.setGradientFill (shadow);
+        g.fillEllipse (circle (away, reach));
+    }
+
+    void drawHotRing (juce::Graphics& g, juce::Point<float> centre, float radius, const juce::Slider& slider)
+    {
+        if (! slider.isEnabled() || ! slider.isMouseOverOrDragging())
+            return;
+        g.setColour (legend.withAlpha (slider.isMouseButtonDown() ? 0.85f : 0.45f));
+        g.drawEllipse (circle (centre, radius + 2.0f), 1.2f);
+    }
+
+    /** Fluted bakelite knob. Only the flutes and pointer turn; the shading stays
+        with the lamp, which is what makes the body read as solid. */
+    void drawBakeliteKnob (juce::Graphics& g, juce::Point<float> centre, float radius, float angle)
+    {
+        fillLitCircle (g, centre, radius, juce::Colour (0xff4b4c49), juce::Colour (0xff050505));
+        strokeBevelCircle (g, centre, radius - 0.6f, 0.50f, 1.2f);
+
+        const int flutes = radius > 44.0f ? 14 : (radius > 26.0f ? 12 : 10);
+        const float gripRadius = radius * 0.87f;
+        juce::Path grip;
+        const int steps = flutes * 14;
+        for (int i = 0; i < steps; ++i)
+        {
+            const float turn = juce::MathConstants<float>::twoPi * static_cast<float> (i) / static_cast<float> (steps);
+            const float scallop = std::pow (0.5f - 0.5f * std::cos (turn * static_cast<float> (flutes)), 1.6f);
+            const auto point = centre.getPointOnCircumference (gripRadius * (1.0f - 0.085f * scallop), angle + turn);
+            if (i == 0)
+                grip.startNewSubPath (point);
+            else
+                grip.lineTo (point);
+        }
+        grip.closeSubPath();
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillPath (grip, juce::AffineTransform::translation (radius * 0.025f, radius * 0.035f));
+        g.setGradientFill (lit (centre, gripRadius, juce::Colour (0xff3d3e3b), juce::Colour (0xff0b0b0b)));
+        g.fillPath (grip);
+        strokeBevel (g, grip, centre, gripRadius, 0.42f, 1.1f);
+
+        // Turned cap: raised rim around a dished centre, so its shading inverts.
+        const float capRadius = radius * 0.62f;
+        fillLitCircle (g, centre, capRadius, juce::Colour (0xff62635f), juce::Colour (0xff131313));
+        fillLitCircle (g, centre, capRadius * 0.90f, juce::Colour (0xff161716), juce::Colour (0xff353633));
+        strokeBevelCircle (g, centre, capRadius, 0.42f, 1.0f);
+
+        // Broad gloss where the polished bakelite faces the lamp.
+        const auto gloss = centre.getPointOnCircumference (radius * 0.66f, lightAngleRadians);
+        g.setGradientFill ({ juce::Colours::white.withAlpha (0.20f), gloss, juce::Colours::transparentWhite,
+                             gloss.translated (radius * 0.75f, 0.0f), true });
+        g.fillEllipse (circle (centre, radius));
+
+        juce::Path pointer;
+        const float width = juce::jmax (2.0f, radius * 0.065f);
+        pointer.addRoundedRectangle (-width * 0.5f, -radius * 0.97f, width, radius * 0.50f, width * 0.3f);
+        g.setColour (legend);
+        g.fillPath (pointer, juce::AffineTransform::rotation (angle).translated (centre));
+    }
+
+    /** Chicken-head selector: two facets meeting on a ridge that points at the legend. */
+    void drawChickenHead (juce::Graphics& g, juce::Point<float> centre, float radius, float angle)
+    {
+        fillLitCircle (g, centre, radius * 0.80f, juce::Colour (0xff4b4c49), juce::Colour (0xff050505));
+        strokeBevelCircle (g, centre, radius * 0.80f - 0.6f, 0.50f, 1.2f);
+        strokeBevelCircle (g, centre, radius * 0.68f, 0.14f, 1.0f);
+
+        const auto turned = juce::AffineTransform::rotation (angle).translated (centre);
+        auto facet = [&] (float side)
+        {
+            juce::Path half;
+            half.startNewSubPath (0.0f, -radius * 1.06f);
+            half.lineTo (side * radius * 0.09f, -radius * 1.02f);
+            half.quadraticTo (side * radius * 0.17f, -radius * 0.50f, side * radius * 0.32f, -radius * 0.12f);
+            half.quadraticTo (side * radius * 0.36f, radius * 0.10f, side * radius * 0.27f, radius * 0.66f);
+            half.quadraticTo (side * radius * 0.25f, radius * 0.80f, 0.0f, radius * 0.81f);
+            half.closeSubPath();
+            half.applyTransform (turned);
+
+            // Lambert term of the facet's outward direction against the fixed lamp.
+            const float facing = std::cos (angle + side * juce::MathConstants<float>::halfPi - lightAngleRadians);
+            g.setColour (juce::Colour (0xff0c0c0c).interpolatedWith (juce::Colour (0xff555652), 0.5f + 0.5f * facing));
+            g.fillPath (half);
+            strokeBevel (g, half, centre, radius, 0.34f, 0.8f);
+        };
+        facet (-1.0f);
+        facet (1.0f);
+
+        juce::Path pointer;
+        const float width = juce::jmax (2.0f, radius * 0.075f);
+        pointer.addRoundedRectangle (-width * 0.5f, -radius * 1.0f, width, radius * 0.56f, width * 0.3f);
+        g.setColour (legend);
+        g.fillPath (pointer, turned);
+    }
+
+    /** Chrome bat lever on a hex bushing, thrown up or down. */
+    void drawBatLever (juce::Graphics& g, juce::Point<float> centre, float size, bool up)
+    {
+        const float nut = size * 0.25f;
+        drawCastShadow (g, centre, nut * 1.15f);
+
+        juce::Path hex;
+        hex.addPolygon (centre, 6, nut, 0.0f);
+        g.setGradientFill (lit (centre, nut, juce::Colour (0xffe6e8e2), juce::Colour (0xff4b4f4c)));
+        g.fillPath (hex);
+        strokeBevel (g, hex, centre, nut, 0.80f, 0.9f);
+        fillLitCircle (g, centre, nut * 0.66f, juce::Colour (0xff5b5f5b), juce::Colour (0xffc6c9c3));
+        fillLitCircle (g, centre, nut * 0.50f, juce::Colour (0xff0b0c0b), juce::Colour (0xff343735));
+
+        const float throwLength = size * 0.47f;
+        const float base = nut * 0.24f;
+        const float tip = nut * 0.44f;
+        juce::Path bat;
+        bat.startNewSubPath (-base, 0.0f);
+        bat.lineTo (-tip, -throwLength + tip);
+        bat.addCentredArc (0.0f, -throwLength + tip, tip, tip, 0.0f,
+                           -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi);
+        bat.lineTo (base, 0.0f);
+        bat.closeSubPath();
+        bat.applyTransform (juce::AffineTransform::scale (1.0f, up ? 1.0f : -1.0f).translated (centre));
+
+        g.setColour (juce::Colours::black.withAlpha (0.38f));
+        g.fillPath (bat, juce::AffineTransform::translation (nut * 0.26f, nut * 0.32f));
+
+        juce::ColourGradient chrome (juce::Colour (0xff8d918d), centre.x - tip, 0.0f,
+                                     juce::Colour (0xff3d413e), centre.x + tip, 0.0f, false);
+        chrome.addColour (0.30, juce::Colour (0xfffbfbf7));
+        chrome.addColour (0.55, juce::Colour (0xffa9ada8));
+        g.setGradientFill (chrome);
+        g.fillPath (bat);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.strokePath (bat, juce::PathStrokeType (0.7f));
+    }
+
+    void drawJewel (juce::Graphics& g, juce::Point<float> centre, float radius, bool on)
+    {
+        if (on)
+        {
+            juce::ColourGradient glow (jewelRed.withAlpha (0.55f), centre, jewelRed.withAlpha (0.0f),
+                                       centre.translated (radius * 3.0f, 0.0f), true);
+            g.setGradientFill (glow);
+            g.fillEllipse (circle (centre, radius * 3.0f));
+        }
+        else
+        {
+            drawCastShadow (g, centre, radius * 1.4f);
+        }
+
+        fillLitCircle (g, centre, radius * 1.42f, juce::Colour (0xffe9ebe5), juce::Colour (0xff454946));
+        g.setColour (juce::Colours::black.withAlpha (0.75f));
+        g.fillEllipse (circle (centre, radius * 1.08f));
+
+        juce::ColourGradient glass (on ? juce::Colour (0xffff8a6a) : juce::Colour (0xff6e1d16), centre,
+                                    on ? juce::Colour (0xffb51509) : juce::Colour (0xff2c0b08),
+                                    centre.translated (radius, 0.0f), true);
+        g.setGradientFill (glass);
+        g.fillEllipse (circle (centre, radius));
+
+        // Cut-glass facets.
+        g.setColour (juce::Colours::black.withAlpha (on ? 0.16f : 0.30f));
+        for (int i = 0; i < 8; ++i)
+        {
+            const float a = juce::MathConstants<float>::twoPi * static_cast<float> (i) / 8.0f;
+            g.drawLine ({ centre.getPointOnCircumference (radius * 0.42f, a),
+                          centre.getPointOnCircumference (radius * 0.96f, a) }, 0.8f);
+        }
+        g.setColour (juce::Colours::white.withAlpha (on ? 0.85f : 0.40f));
+        g.fillEllipse (circle (centre.getPointOnCircumference (radius * 0.52f, lightAngleRadians), radius * 0.16f));
+    }
+
+    void drawLegend (juce::Graphics& g, const juce::String& text, juce::Point<float> centre)
+    {
+        g.drawText (text, juce::Rectangle<float> (90.0f, 16.0f).withCentre (centre),
+                    juce::Justification::centred, false);
+    }
+
+    /** Legend just outside a tick; wide ones lean outwards instead of over it. */
+    void drawDialLegend (juce::Graphics& g, const juce::String& text, juce::Point<float> centre,
+                         float tickEnd, float angle)
+    {
+        const float halfWidth = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) * 0.5f;
+        const float halfHeight = fontLabel * 0.36f;
+        drawLegend (g, text, centre.getPointOnCircumference (tickEnd + 4.0f, angle)
+                                 .translated (std::sin (angle) * halfWidth, -std::cos (angle) * halfHeight));
+    }
+
+    void drawTick (juce::Graphics& g, juce::Point<float> centre, float inner, float outer,
+                   float angle, float thickness)
+    {
+        g.drawLine ({ centre.getPointOnCircumference (inner, angle),
+                      centre.getPointOnCircumference (outer, angle) }, thickness);
+    }
+
+    void drawFocusRing (juce::Graphics& g, bool focused, juce::Rectangle<float> bounds)
+    {
+        if (! focused)
+            return;
+        g.setColour (legend.withAlpha (0.90f));
+        g.drawRoundedRectangle (bounds.reduced (1.0f), radiusSmall, 1.5f);
+    }
+
+    juce::TextLayout layoutTooltip (const juce::String& text)
+    {
+        juce::AttributedString string;
+        string.append (text, panelFont (fontValue, false), legend);
+        juce::TextLayout layout;
+        layout.createLayoutWithBalancedLineLengths (string, 320.0f);
+        return layout;
+    }
+}
+
+juce::Font TubeCompTokens::panelFont (float emHeight, bool strong)
+{
+    const juce::SharedResourcePointer<PanelTypefaces> typefaces;
+    return juce::FontOptions (strong ? typefaces->strong : typefaces->regular)
+        .withPointHeight (emHeight)
+        .withKerningFactor (0.03f);
+}
+
+PanelSlider::PanelSlider()
+{
+    setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    // 7 o'clock to 5 o'clock, one turn up because JUCE wants positive angles.
+    setRotaryParameters (juce::degreesToRadians (210.0f), juce::degreesToRadians (510.0f), true);
+}
+
+void PanelSlider::setSwitchPositions (const juce::StringArray& legends, float sweepDegrees)
+{
+    positions = legends;
+    setRotaryParameters (juce::degreesToRadians (360.0f - sweepDegrees * 0.5f),
+                         juce::degreesToRadians (360.0f + sweepDegrees * 0.5f), true);
+    // Short throw: about one detent per 28 px of travel.
+    setMouseDragSensitivity (28 * juce::jmax (1, positions.size() - 1));
+}
+
+int PanelSlider::positionAt (juce::Point<float> point) const
+{
+    if (isLever())
+        return getValue() > 0.5 ? 0 : 1;
+
+    const auto dial = getLookAndFeel().getSliderLayout (const_cast<PanelSlider&> (*this)).sliderBounds.toFloat();
+    const auto offset = point - dial.getCentre();
+    const float clicked = std::atan2 (offset.x, -offset.y) + juce::MathConstants<float>::twoPi;
+    const auto sweep = getRotaryParameters();
+    const float position = juce::jmap (clicked, sweep.startAngleRadians, sweep.endAngleRadians,
+                                       0.0f, static_cast<float> (positions.size() - 1));
+    return juce::jlimit (0, positions.size() - 1, juce::roundToInt (position));
+}
+
+void PanelSlider::mouseDown (const juce::MouseEvent& e)
+{
+    gestureActive = true;
+    dragStart = e.position;
+    juce::Slider::mouseDown (e);
+}
+
+void PanelSlider::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.mods.isShiftDown() && gestureActive && ! isSwitch())
+    {
+        constexpr float fineFactor = 0.15f;
+        juce::Slider::mouseDrag (e.withNewPosition (dragStart + (e.position - dragStart) * fineFactor));
+        return;
+    }
+    juce::Slider::mouseDrag (e);
+}
+
+void PanelSlider::mouseUp (const juce::MouseEvent& e)
+{
+    gestureActive = false;
+    juce::Slider::mouseUp (e);
+
+    // Thrown on release, so the editor's mouse-down snapshot is still the old state.
+    if (isSwitch() && isEnabled() && e.mouseWasClicked() && ! e.mods.isPopupMenu())
+    {
+        const ScopedDragNotification gesture (*this);
+        setValue (positionAt (e.position), juce::sendNotificationSync);
+    }
+}
+
+void PanelSlider::focusGained (FocusChangeType cause)
+{
+    focusFromKeyboard = cause != focusChangedByMouseClick;
+    juce::Slider::focusGained (cause);
+    repaint();
 }
 
 TubeCompLookAndFeel::TubeCompLookAndFeel()
 {
-    setColour (juce::Slider::textBoxTextColourId, dimText);
+    setColour (juce::Slider::textBoxTextColourId, legend);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-    setColour (juce::Slider::textBoxHighlightColourId, accentBrass.withAlpha (0.28f));
+    setColour (juce::Slider::textBoxHighlightColourId, legend.withAlpha (0.30f));
 
-    setColour (juce::Label::textColourId, creamText);
-    setColour (juce::Label::outlineWhenEditingColourId, accentBrass);
-    setColour (juce::Label::backgroundWhenEditingColourId, controlFillActive);
-    setColour (juce::Label::textWhenEditingColourId, creamText);
+    setColour (juce::Label::textColourId, legend);
+    setColour (juce::Label::outlineWhenEditingColourId, legend);
+    setColour (juce::Label::backgroundWhenEditingColourId, phenolic);
+    setColour (juce::Label::textWhenEditingColourId, legend);
 
-    setColour (juce::TextButton::buttonColourId, controlFill);
-    setColour (juce::TextButton::buttonOnColourId, controlFillActive);
-    setColour (juce::TextButton::textColourOffId, creamText);
-    setColour (juce::TextButton::textColourOnId, accentBrass);
+    setColour (juce::TextEditor::backgroundColourId, phenolic);
+    setColour (juce::TextEditor::textColourId, legend);
+    setColour (juce::TextEditor::highlightColourId, legend.withAlpha (0.30f));
+    setColour (juce::TextEditor::outlineColourId, controlFillOn);
+    setColour (juce::TextEditor::focusedOutlineColourId, legend);
+    setColour (juce::CaretComponent::caretColourId, legend);
 
-    setColour (juce::ComboBox::backgroundColourId, controlFill);
-    setColour (juce::ComboBox::textColourId, creamText);
-    setColour (juce::ComboBox::outlineColourId, controlBorder);
-    setColour (juce::ComboBox::arrowColourId, creamText);
+    setColour (juce::ComboBox::textColourId, legend);
 
-    setColour (juce::PopupMenu::backgroundColourId, panelBottom);
-    setColour (juce::PopupMenu::textColourId, creamText);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, controlFillActive);
-    setColour (juce::PopupMenu::highlightedTextColourId, accentBrass);
-}
+    setColour (juce::PopupMenu::backgroundColourId, chassis);
+    setColour (juce::PopupMenu::textColourId, legend);
+    setColour (juce::PopupMenu::headerTextColourId, legend.withAlpha (0.70f));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, controlFillOn);
+    setColour (juce::PopupMenu::highlightedTextColourId, legend);
 
-void TubeCompLookAndFeel::setRingDialStyle (juce::Slider* slider, bool shouldBeRingDial)
-{
-    if (slider == nullptr)
-        return;
-
-    if (! shouldBeRingDial)
-    {
-        for (auto& slot : ringDials)
-            if (slot == slider)
-                slot = nullptr;
-        return;
-    }
-
-    juce::Slider** freeSlot = nullptr;
-    for (auto& slot : ringDials)
-    {
-        if (slot == slider)
-            return;
-        if (slot == nullptr && freeSlot == nullptr)
-            freeSlot = &slot;
-    }
-
-    if (freeSlot != nullptr)
-        *freeSlot = slider;
-}
-
-void TubeCompLookAndFeel::setPrintedSweep (juce::Slider* slider, float startDegrees, float endDegrees)
-{
-    if (slider == nullptr)
-        return;
-
-    const float startRad = juce::degreesToRadians (startDegrees);
-    const float endRad = juce::degreesToRadians (endDegrees);
-
-    Sweep* freeSlot = nullptr;
-    for (auto& entry : sweeps)
-    {
-        if (entry.slider == slider)
-        {
-            entry.start = startRad;
-            entry.end = endRad;
-            return;
-        }
-        if (entry.slider == nullptr && freeSlot == nullptr)
-            freeSlot = &entry;
-    }
-
-    if (freeSlot != nullptr)
-    {
-        freeSlot->slider = slider;
-        freeSlot->start = startRad;
-        freeSlot->end = endRad;
-    }
-}
-
-void TubeCompLookAndFeel::getSweep (const juce::Slider& slider, float rotaryStartAngle,
-                                    float rotaryEndAngle, float& startRadians,
-                                    float& endRadians) const
-{
-    for (const auto& entry : sweeps)
-    {
-        if (entry.slider == &slider)
-        {
-            startRadians = entry.start;
-            endRadians = entry.end;
-            return;
-        }
-    }
-
-    startRadians = rotaryStartAngle;
-    endRadians = rotaryEndAngle;
-}
-
-void TubeCompLookAndFeel::drawPrintedScale (juce::Graphics& g, juce::Point<float> centre,
-                                            float innerRadius, float outerRadius, int numFences,
-                                            float startRadians, float endRadians,
-                                            bool numbered, float alpha)
-{
-    if (numFences < 2)
-        return;
-
-    for (int i = 0; i < numFences; ++i)
-    {
-        const float t = static_cast<float> (i) / static_cast<float> (numFences - 1);
-        const float fenceAngle = startRadians + t * (endRadians - startRadians);
-        const bool major = numbered ? (i % 2 == 0) : (i == 0 || i == numFences - 1 || i == numFences / 2);
-        const float tickInner = major ? innerRadius : innerRadius + (outerRadius - innerRadius) * 0.28f;
-        g.setColour (dimText.withAlpha ((major ? 0.85f : 0.52f) * alpha));
-        g.drawLine (juce::Line<float> (centre.getPointOnCircumference (tickInner, fenceAngle),
-                                       centre.getPointOnCircumference (outerRadius, fenceAngle)),
-                    major ? 1.3f : 1.0f);
-    }
-
-    if (! numbered)
-        return;
-
-    // Decorative scale engraving stays compact so numbers sit cleanly inside
-    // the dial square without crowding the neighboring control.
-    g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
-    g.setColour (dimText.withAlpha (0.88f * alpha));
-    const float labelRadius = outerRadius + 7.5f;
-    for (int i = 0; i < numFences; i += 2)
-    {
-        const float t = static_cast<float> (i) / static_cast<float> (numFences - 1);
-        const float fenceAngle = startRadians + t * (endRadians - startRadians);
-        const auto labelCentre = centre.getPointOnCircumference (labelRadius, fenceAngle);
-        g.drawText (juce::String (i / 2),
-                    juce::roundToInt (labelCentre.x) - 7,
-                    juce::roundToInt (labelCentre.y) - 5, 14, 10,
-                    juce::Justification::centred);
-    }
-}
-
-void TubeCompLookAndFeel::drawTurnedKnob (juce::Graphics& g, juce::Point<float> centre,
-                                          float radius, float pointerAngle,
-                                          float lightAngle, float rimRatio,
-                                          bool tallBody, bool highlighted,
-                                          bool active, bool enabled)
-{
-    const float alpha = enabled ? 1.0f : 0.42f;
-    const auto light = centre.getPointOnCircumference (radius, lightAngle);
-    const auto shadowDir = centre.getPointOnCircumference (radius, lightAngle + juce::MathConstants<float>::pi);
-    const auto shadowOffset = (shadowDir - centre) * 0.14f;
-
-    const float rimRadius = radius * rimRatio;
-    const float domeRadius = rimRadius * 0.76f;
-
-    // Contact shadow + soft penumbra falling strictly down-right (opposite 45-deg top-left light).
-    g.setColour (juce::Colours::black.withAlpha (0.46f * alpha));
-    g.fillEllipse (centre.x - radius * 0.98f + shadowOffset.x,
-                   centre.y - radius * 0.98f + shadowOffset.y,
-                   radius * 1.96f, radius * 1.96f);
-    g.setColour (juce::Colours::black.withAlpha (0.18f * alpha));
-    g.fillEllipse (centre.x - radius * 1.10f + shadowOffset.x * 1.35f,
-                   centre.y - radius * 1.10f + shadowOffset.y * 1.35f,
-                   radius * 2.20f, radius * 2.20f);
-
-    // Tapered bakelite skirt.
-    {
-        juce::ColourGradient rimGrad (juce::Colour (0xff56524a).withAlpha (alpha),
-                                      centre.x - radius * 0.60f, centre.y - radius * 0.65f,
-                                      juce::Colour (0xff060605).withAlpha (alpha),
-                                      centre.x + radius * 0.62f, centre.y + radius * 0.62f, false);
-        g.setGradientFill (rimGrad);
-        g.fillEllipse (centre.x - radius, centre.y - radius, radius * 2.0f, radius * 2.0f);
-
-        auto arc = [&] (float fromDeg, float toDeg, juce::Colour colour, float thickness)
-        {
-            juce::Path p;
-            constexpr int steps = 16;
-            for (int i = 0; i <= steps; ++i)
-            {
-                const float a = juce::degreesToRadians (juce::jmap (static_cast<float> (i), 0.0f,
-                                                                    static_cast<float> (steps),
-                                                                    fromDeg, toDeg));
-                const auto pt = centre.getPointOnCircumference (radius * 0.985f, a);
-                if (i == 0)
-                    p.startNewSubPath (pt);
-                else
-                    p.lineTo (pt);
-            }
-            g.setColour (colour);
-            g.strokePath (p, juce::PathStrokeType (thickness));
-        };
-
-        // Top-left lit arc (-105..+15 deg) and bottom-right shaded arc (+85..+185 deg).
-        arc (-105.0f, 15.0f, juce::Colours::white.withAlpha (0.34f * alpha), 1.5f);
-        arc (85.0f, 185.0f, juce::Colours::black.withAlpha (0.72f * alpha), 2.4f);
-
-        // Knurled grip ridges, scaled to radius so utility knobs never alias.
-        const int ridges = juce::jlimit (40, 180, juce::roundToInt (radius * 2.4f));
-        for (int i = 0; i < ridges; ++i)
-        {
-            const float a = juce::MathConstants<float>::twoPi * static_cast<float> (i)
-                            / static_cast<float> (ridges);
-            const auto inner = centre.getPointOnCircumference (radius * 0.935f, a);
-            const auto outer = centre.getPointOnCircumference (radius * 0.996f, a);
-            const bool lit = std::cos (a - lightAngle) > 0.0f;
-            g.setColour (lit ? juce::Colours::white.withAlpha (0.16f * alpha)
-                             : juce::Colours::black.withAlpha (0.45f * alpha));
-            g.drawLine ({ inner, outer }, 0.85f);
-        }
-
-        // Inner step down to the top face.
-        g.setColour (juce::Colours::black.withAlpha (0.74f * alpha));
-        g.fillEllipse (centre.x - rimRadius, centre.y - rimRadius,
-                       rimRadius * 2.0f, rimRadius * 2.0f);
-    }
-
-    // Polished domed bakelite top face.
-    {
-        juce::ColourGradient faceGrad (juce::Colour (0xff3e3b35).withAlpha (alpha),
-                                       centre.x - domeRadius * 0.55f, centre.y - domeRadius * 0.65f,
-                                       juce::Colour (0xff060605).withAlpha (alpha),
-                                       centre.x + domeRadius * 0.58f, centre.y + domeRadius * 0.62f, true);
-        g.setGradientFill (faceGrad);
-        g.fillEllipse (centre.x - domeRadius, centre.y - domeRadius,
-                       domeRadius * 2.0f, domeRadius * 2.0f);
-
-        const auto glossCentre = centre + (light - centre) * 0.42f;
-        juce::ColourGradient gloss (juce::Colours::white.withAlpha (0.14f * alpha),
-                                    glossCentre.x, glossCentre.y,
-                                    juce::Colours::transparentWhite, centre.x, centre.y, true);
-        g.setGradientFill (gloss);
-        g.fillEllipse (centre.x - domeRadius, centre.y - domeRadius,
-                       domeRadius * 2.0f, domeRadius * 2.0f);
-    }
-
-    // Subtle concentric lathe marks.
-    g.setColour (juce::Colours::white.withAlpha (0.05f * alpha));
-    for (float ring = 0.36f; ring < 0.90f; ring += 0.16f)
-    {
-        const float r = domeRadius * ring;
-        g.drawEllipse (centre.x - r, centre.y - r, r * 2.0f, r * 2.0f, 0.7f);
-    }
-
-    // Hard top-left specular streak on bakelite dome.
-    {
-        juce::Path spec;
-        constexpr int steps = 12;
-        for (int i = 0; i <= steps; ++i)
-        {
-            const float a = lightAngle + juce::jmap (static_cast<float> (i), 0.0f,
-                                                     static_cast<float> (steps), -0.58f, 0.36f);
-            const auto pt = centre.getPointOnCircumference (domeRadius * 0.80f, a);
-            if (i == 0)
-                spec.startNewSubPath (pt);
-            else
-                spec.lineTo (pt);
-        }
-        g.setColour (juce::Colours::white.withAlpha (0.48f * alpha));
-        g.strokePath (spec, juce::PathStrokeType (1.5f));
-        g.setColour (juce::Colours::white.withAlpha (0.07f * alpha));
-        g.strokePath (spec, juce::PathStrokeType (4.5f));
-    }
-
-    // Outer silhouette + hover/active brass accent ring.
-    g.setColour (juce::Colours::black.withAlpha (0.85f * alpha));
-    g.drawEllipse (centre.x - radius, centre.y - radius, radius * 2.0f, radius * 2.0f, 1.1f);
-
-    if (enabled && (highlighted || active))
-    {
-        g.setColour (accentBrass.withAlpha (active ? 0.85f : 0.48f));
-        g.drawEllipse (centre.x - radius - 1.5f, centre.y - radius - 1.5f,
-                       (radius + 1.5f) * 2.0f, (radius + 1.5f) * 2.0f, active ? 1.8f : 1.2f);
-    }
-
-    // Engraved pointer line: warm brass on hero/active/hover, ivory at rest.
-    const auto tip = centre.getPointOnCircumference (domeRadius * 0.92f, pointerAngle);
-    const auto grooveStart = centre.getPointOnCircumference (domeRadius * 0.22f, pointerAngle);
-    g.setColour (juce::Colours::black.withAlpha (0.65f * alpha));
-    g.drawLine (juce::Line<float> (grooveStart, tip), tallBody ? 4.0f : 3.2f);
-    const auto pointerColour = (! enabled) ? mutedText
-                             : (active || highlighted || tallBody) ? accentBrass : creamText;
-    g.setColour (pointerColour.withAlpha (alpha));
-    g.drawLine (juce::Line<float> (grooveStart, tip), tallBody ? 2.6f : 2.0f);
-
-    // Centre hub cap lit from the same upper-left angle.
-    const float hubRadius = domeRadius * 0.23f;
-    const auto hubLight = centre + (light - centre) * 0.10f;
-    juce::ColourGradient hubGrad (juce::Colour (0xff3c3934).withAlpha (alpha),
-                                  hubLight.x, hubLight.y,
-                                  juce::Colour (0xff0a0a09).withAlpha (alpha),
-                                  centre.x - (hubLight.x - centre.x),
-                                  centre.y - (hubLight.y - centre.y), true);
-    g.setGradientFill (hubGrad);
-    g.fillEllipse (centre.x - hubRadius, centre.y - hubRadius, hubRadius * 2.0f, hubRadius * 2.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.72f * alpha));
-    g.drawEllipse (centre.x - hubRadius, centre.y - hubRadius, hubRadius * 2.0f,
-                   hubRadius * 2.0f, 0.9f);
-
-    // Deeper stepped collar on hero ring dials only.
-    if (tallBody)
-    {
-        const float wallRadius = rimRadius * 0.90f;
-        g.setColour (juce::Colours::black.withAlpha (0.55f * alpha));
-        g.drawEllipse (centre.x - wallRadius, centre.y - wallRadius,
-                       wallRadius * 2.0f, wallRadius * 2.0f, 1.5f);
-        g.setColour (accentBrass.withAlpha (0.22f * alpha));
-        g.drawEllipse (centre.x - domeRadius * 0.98f, centre.y - domeRadius * 0.98f,
-                       domeRadius * 1.96f, domeRadius * 1.96f, 0.9f);
-    }
-}
-
-void TubeCompLookAndFeel::drawRingDial (juce::Graphics& g, juce::Rectangle<float> bounds,
-                                        juce::Point<float> centre, float outerRadius, float angle,
-                                        float rotaryStartAngle, float rotaryEndAngle,
-                                        juce::Slider& slider)
-{
-    const bool enabled = slider.isEnabled();
-    const bool highlighted = slider.isMouseOver();
-    const bool active = slider.isMouseButtonDown();
-    const float alpha = enabled ? 1.0f : 0.40f;
-
-    // Large bakelite body (0.68 of outerRadius) with tight engraved 0..5 fence
-    // ring so the dial feels authoritative and leaves no empty moat around it.
-    const float knobRadius = outerRadius * 0.67f;
-    const float tickInner = knobRadius * 1.12f;
-    const float tickOuter = outerRadius * 0.85f;
-
-    // Subtle engraved brass-tinted base ring behind the hero dial.
-    g.setColour (controlBorder.withAlpha (0.40f * alpha));
-    g.drawEllipse (centre.x - tickInner * 0.97f, centre.y - tickInner * 0.97f,
-                   tickInner * 1.94f, tickInner * 1.94f, 1.0f);
-
-    // Active progress arc when hovered or dragged (<= 10% accent budget).
-    if (enabled && (active || highlighted))
-    {
-        juce::Path arc;
-        arc.addCentredArc (centre.x, centre.y, tickInner * 0.97f, tickInner * 0.97f,
-                           0.0f, rotaryStartAngle, angle, true);
-        g.setColour (accentBrass.withAlpha (active ? 0.90f : 0.45f));
-        g.strokePath (arc, juce::PathStrokeType (active ? 2.2f : 1.5f));
-    }
-
-    drawPrintedScale (g, centre, tickInner, tickOuter, 11,
-                      rotaryStartAngle, rotaryEndAngle, true, alpha);
-
-    drawTurnedKnob (g, centre, knobRadius, angle, lightAngleRadians, 0.90f, true,
-                    highlighted, active, enabled);
-
-    if (slider.hasKeyboardFocus (true))
-    {
-        g.setColour (accentBrass.withAlpha (0.85f));
-        g.drawRoundedRectangle (bounds.reduced (1.0f), radiusSmall, 1.5f);
-    }
+    setColour (juce::AlertWindow::backgroundColourId, chassis);
+    setColour (juce::AlertWindow::textColourId, legend);
+    setColour (juce::AlertWindow::outlineColourId, controlFillOn);
 }
 
 void TubeCompLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                                             float sliderPosProportional, float rotaryStartAngle,
                                             float rotaryEndAngle, juce::Slider& slider)
 {
-    auto bounds = juce::Rectangle<float> (static_cast<float> (x), static_cast<float> (y),
-                                          static_cast<float> (width), static_cast<float> (height)).reduced (2.0f);
+    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
     const auto centre = bounds.getCentre();
-    const float outerRadius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
-    if (outerRadius < 8.0f)
+    const float dialRadius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+    const float angle = juce::jmap (sliderPosProportional, rotaryStartAngle, rotaryEndAngle);
+    const auto* panel = dynamic_cast<const PanelSlider*> (&slider);
+    if (panel == nullptr || dialRadius < 8.0f)
         return;
 
-    float sweepStart = 0.0f, sweepEnd = 0.0f;
-    getSweep (slider, rotaryStartAngle, rotaryEndAngle, sweepStart, sweepEnd);
-    const float angle = sweepStart + sliderPosProportional * (sweepEnd - sweepStart);
+    if (! slider.isEnabled())
+        g.beginTransparencyLayer (0.42f);
 
-    const bool isRingDial = std::find (ringDials.begin(), ringDials.end(), &slider) != ringDials.end();
-    if (isRingDial)
+    g.setColour (legend);
+    g.setFont (panelFont (fontLabel, false));
+
+    if (panel->isLever())
     {
-        drawRingDial (g, bounds, centre, outerRadius, angle, sweepStart, sweepEnd, slider);
-        return;
+        drawLegend (g, panel->getPositions()[1], { centre.x, bounds.getY() + 8.0f });
+        drawLegend (g, panel->getPositions()[0], { centre.x, bounds.getBottom() - 8.0f });
+        const float size = bounds.getHeight() - 32.0f;
+        drawBatLever (g, centre, size, slider.getValue() > 0.5);
+        drawHotRing (g, centre, size * 0.27f, slider);
+    }
+    else if (panel->isSwitch())
+    {
+        const auto& legends = panel->getPositions();
+        const float radius = (bounds.getHeight() * 0.5f - 18.0f) / 1.12f;
+        const float tickInner = radius * 1.12f;
+        drawCastShadow (g, centre, radius * 0.86f);
+        g.setColour (legend);
+        for (int i = 0; i < legends.size(); ++i)
+        {
+            const float at = juce::jmap (static_cast<float> (i), 0.0f, static_cast<float> (legends.size() - 1),
+                                         rotaryStartAngle, rotaryEndAngle);
+            drawTick (g, centre, tickInner, tickInner + 4.0f, at, 1.4f);
+            drawDialLegend (g, legends[i], centre, tickInner + 4.0f, at);
+        }
+        drawChickenHead (g, centre, radius, angle);
+        drawHotRing (g, centre, radius * 0.80f, slider);
+    }
+    else
+    {
+        const auto& printed = panel->getScaleValues();
+        const float radius = printed.empty() ? dialRadius * knobBodyRatio
+                                             : (bounds.getHeight() * 0.5f - numeralHeight) / heroTickRatio;
+        const float tickInner = radius * 1.10f;
+        const float tickOuter = radius * heroTickRatio;
+        drawCastShadow (g, centre, radius);
+        g.setColour (legend);
+        if (printed.empty())
+        {
+            for (int i = 0; i <= 10; ++i)
+                drawTick (g, centre, tickInner, i % 5 == 0 ? tickOuter + 2.0f : tickOuter - 1.0f,
+                          juce::jmap (static_cast<float> (i), 0.0f, 10.0f, rotaryStartAngle, rotaryEndAngle),
+                          i % 5 == 0 ? 1.6f : 1.0f);
+        }
+        else
+        {
+            constexpr int divisions = 5;
+            auto angleOf = [&] (double value)
+            {
+                return juce::jmap (static_cast<float> (slider.valueToProportionOfLength (value)),
+                                   rotaryStartAngle, rotaryEndAngle);
+            };
+            for (size_t i = 0; i < printed.size(); ++i)
+            {
+                const float at = angleOf (printed[i]);
+                drawTick (g, centre, tickInner, tickOuter, at, 1.6f);
+                const int value = juce::roundToInt (std::abs (printed[i]));
+                const auto sign = printed[i] < 0.0 ? juce::String::charToString (0x2212) : juce::String();
+                drawDialLegend (g, sign + juce::String (value), centre, tickOuter, at);
+                if (i + 1 < printed.size())
+                    for (int d = 1; d < divisions; ++d)
+                        drawTick (g, centre, tickInner, tickInner + (tickOuter - tickInner) * 0.6f,
+                                  juce::jmap (static_cast<float> (d), 0.0f, static_cast<float> (divisions),
+                                              at, angleOf (printed[i + 1])), 1.0f);
+            }
+        }
+        drawBakeliteKnob (g, centre, radius, angle);
+        drawHotRing (g, centre, radius, slider);
     }
 
-    const bool enabled = slider.isEnabled();
-    const bool highlighted = slider.isMouseOver();
-    const bool active = slider.isMouseButtonDown();
-    const float alpha = enabled ? 1.0f : 0.40f;
+    if (! slider.isEnabled())
+        g.endTransparencyLayer();
 
-    // Tighter ratio (0.74 vs old 0.67) eliminates empty moats between labels
-    // and knob bodies while keeping the printed ticks crisp and readable.
-    const float bodyRadius = outerRadius * 0.74f;
-    const int fences = outerRadius < 40.0f ? 7 : 11;
-    drawPrintedScale (g, centre, outerRadius * 0.85f, outerRadius * 0.98f, fences,
-                      sweepStart, sweepEnd, false, alpha);
-
-    if (enabled && (active || highlighted))
-    {
-        juce::Path arc;
-        arc.addCentredArc (centre.x, centre.y, outerRadius * 0.82f, outerRadius * 0.82f,
-                           0.0f, sweepStart, angle, true);
-        g.setColour (accentBrass.withAlpha (active ? 0.85f : 0.42f));
-        g.strokePath (arc, juce::PathStrokeType (active ? 2.0f : 1.3f));
-    }
-
-    drawTurnedKnob (g, centre, bodyRadius, angle, lightAngleRadians, 0.88f, false,
-                    highlighted, active, enabled);
-
-    if (slider.hasKeyboardFocus (true))
-    {
-        g.setColour (accentBrass.withAlpha (0.85f));
-        g.drawRoundedRectangle (bounds.reduced (1.0f), radiusSmall, 1.5f);
-    }
+    drawFocusRing (g, panel->showsFocusRing(), bounds);
 }
 
 juce::Slider::SliderLayout TubeCompLookAndFeel::getSliderLayout (juce::Slider& slider)
 {
-    auto localBounds = slider.getLocalBounds();
     juce::Slider::SliderLayout layout;
-
-    const auto textBoxPos = slider.getTextBoxPosition();
-    if (textBoxPos == juce::Slider::TextBoxBelow)
+    layout.sliderBounds = slider.getLocalBounds();
+    if (slider.getTextBoxPosition() == juce::Slider::TextBoxBelow)
     {
-        const int textBoxHeight = juce::jmax (16, slider.getTextBoxHeight());
-        layout.textBoxBounds = localBounds.removeFromBottom (textBoxHeight);
-        localBounds.removeFromBottom (labelGap);
-        layout.sliderBounds = localBounds;
-        return layout;
+        layout.textBoxBounds = layout.sliderBounds.removeFromBottom (slider.getTextBoxHeight());
+        layout.sliderBounds.removeFromBottom (labelGap);
     }
-
-    return juce::LookAndFeel_V4::getSliderLayout (slider);
+    return layout;
 }
 
 juce::Label* TubeCompLookAndFeel::createSliderTextBox (juce::Slider& slider)
 {
     auto* label = juce::LookAndFeel_V4::createSliderTextBox (slider);
     label->setJustificationType (juce::Justification::centred);
-    label->setFont (juce::FontOptions (fontCaption, juce::Font::bold));
-    label->setMinimumHorizontalScale (0.78f);
-    label->setBorderSize (juce::BorderSize<int> (0, 2, 0, 2));
-    label->setColour (juce::Label::textColourId, dimText);
-    label->setColour (juce::Label::backgroundColourId, juce::Colour (0x50090807));
-    label->setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    label->setFont (panelFont (fontValue, false));
+    label->setBorderSize (juce::BorderSize<int> (0));
     return label;
 }
 
@@ -453,193 +496,108 @@ void TubeCompLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
                                                 bool shouldDrawButtonAsHighlighted,
                                                 bool shouldDrawButtonAsDown)
 {
-    auto bounds = button.getLocalBounds().toFloat().reduced (1.0f);
-    const bool enabled = button.isEnabled();
-    const bool toggled = button.getToggleState();
-    const float alpha = enabled ? 1.0f : 0.42f;
-
-    // Subtle down-right cast shadow matching panel light source.
-    if (enabled && ! shouldDrawButtonAsDown)
-    {
-        g.setColour (juce::Colours::black.withAlpha (0.48f));
-        g.fillRoundedRectangle (bounds.translated (1.0f, 1.5f), radiusSmall);
-    }
-
-    const auto fillTop = toggled
-        ? controlFillActive.brighter (0.08f)
-        : (shouldDrawButtonAsDown ? controlFill.darker (0.15f)
-                                  : (shouldDrawButtonAsHighlighted ? controlFillHover : controlFill));
-    const auto fillBottom = fillTop.darker (0.28f);
-
-    juce::ColourGradient grad (fillTop.withAlpha (alpha), bounds.getX(), bounds.getY(),
-                               fillBottom.withAlpha (alpha), bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill (grad);
+    const auto bounds = button.getLocalBounds().toFloat();
+    const bool lift = button.isEnabled() && (shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown);
+    g.setColour (button.getToggleState() ? controlFillOn : lift ? controlFillHover : controlFill);
     g.fillRoundedRectangle (bounds, radiusSmall);
-
-    // Top-left bevel highlight.
-    if (! shouldDrawButtonAsDown)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.12f * alpha));
-        g.drawLine (bounds.getX() + radiusSmall, bounds.getY() + 1.0f,
-                    bounds.getRight() - radiusSmall, bounds.getY() + 1.0f, 1.0f);
-    }
-
-    // Warm bronze border; brass when active/toggled/focused.
-    const auto borderColour = (! enabled) ? controlBorder.withAlpha (0.35f)
-                            : (button.hasKeyboardFocus (true) || toggled) ? accentBrass
-                            : (shouldDrawButtonAsHighlighted ? controlBorderHover : controlBorder);
-    g.setColour (borderColour);
-    g.drawRoundedRectangle (bounds, radiusSmall,
-                            (button.hasKeyboardFocus (true) || toggled) ? 1.5f : 1.0f);
+    drawFocusRing (g, button.hasKeyboardFocus (true), bounds);
 }
 
-void TubeCompLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,
-                                          bool shouldDrawButtonAsHighlighted,
-                                          bool shouldDrawButtonAsDown)
+void TubeCompLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
 {
-    const bool enabled = button.isEnabled();
-    const bool toggled = button.getToggleState();
-    const auto colour = (! enabled) ? mutedText.withAlpha (0.60f)
-                      : (toggled || shouldDrawButtonAsDown) ? accentBrass
-                      : (shouldDrawButtonAsHighlighted ? creamText : dimText.brighter (0.14f));
-    g.setColour (colour);
-    g.setFont (juce::FontOptions (fontLabel, juce::Font::bold));
-    g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (4, 0),
-                      juce::Justification::centred, 1);
+    auto bounds = button.getLocalBounds().reduced (space8, 0);
+    g.setColour (button.isEnabled() ? legend : controlDisabled);
+    g.setFont (panelFont (fontValue));
+
+    if (button.getProperties().contains ("opensMenu"))
+    {
+        const auto arrow = bounds.removeFromRight (space12).toFloat().getCentre();
+        juce::Path triangle;
+        triangle.addTriangle (arrow.x - 4.0f, arrow.y - 2.0f, arrow.x + 4.0f, arrow.y - 2.0f,
+                              arrow.x, arrow.y + 3.0f);
+        g.fillPath (triangle);
+        g.drawFittedText (button.getButtonText(), bounds, juce::Justification::centredLeft, 1);
+        return;
+    }
+    g.drawFittedText (button.getButtonText(), button.getLocalBounds(), juce::Justification::centred, 1);
 }
 
 void TubeCompLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
-                                            bool shouldDrawButtonAsHighlighted,
-                                            bool shouldDrawButtonAsDown)
+                                            bool shouldDrawButtonAsHighlighted, bool)
 {
-    auto bounds = button.getLocalBounds().toFloat().reduced (1.0f);
-    // Param semantics: toggleState == true means BYPASSED, false means ACTIVE.
-    const bool bypassed = button.getToggleState();
-    const bool focused = button.hasKeyboardFocus (true);
+    auto bounds = button.getLocalBounds().toFloat();
+    // Param semantics: toggleState == true means BYPASSED.
+    const bool processing = ! button.getToggleState();
 
-    // Recessed switch mounting plate so the bypass control reads as an
-    // unmistakable hardware toggle block with full >= 40px click target.
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (bounds.translated (1.0f, 1.5f), radiusSmall);
+    const auto leverSide = bounds.withTrimmedRight (bounds.getWidth() * 0.46f);
+    const auto centre = leverSide.getCentre();
+    g.setColour (legend);
+    g.setFont (panelFont (fontLabel, false));
+    drawLegend (g, "IN", { centre.x, bounds.getY() + 8.0f });
+    drawLegend (g, "OUT", { centre.x, bounds.getBottom() - 8.0f });
 
-    const auto plateFill = bypassed
-        ? juce::Colour (0xff2b1714)
-        : (shouldDrawButtonAsHighlighted ? controlFillHover : controlFill);
-    g.setColour (plateFill);
-    g.fillRoundedRectangle (bounds, radiusSmall);
-
-    const auto borderColour = focused ? accentBrass
-                            : bypassed ? semanticAlert.withAlpha (0.90f)
-                            : (shouldDrawButtonAsHighlighted ? controlBorderHover : controlBorder);
-    g.setColour (borderColour);
-    g.drawRoundedRectangle (bounds, radiusSmall, (bypassed || focused) ? 1.5f : 1.0f);
-
-    // Chrome collar + bat-handle toggle on the left.
-    const float collar = juce::jmin (bounds.getHeight() - 10.0f, 22.0f);
-    const auto collarCentre = juce::Point<float> (bounds.getX() + 10.0f + collar * 0.5f,
-                                                  bounds.getCentreY());
-
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillEllipse (collarCentre.x - collar * 0.5f + 1.0f, collarCentre.y - collar * 0.5f + 1.5f,
-                   collar, collar);
+    const float size = bounds.getHeight() - 32.0f;
+    drawBatLever (g, centre, size, processing);
+    if (shouldDrawButtonAsHighlighted)
     {
-        juce::ColourGradient collarGrad (juce::Colour (0xffdfd5c0),
-                                         collarCentre.x - collar * 0.45f,
-                                         collarCentre.y - collar * 0.45f,
-                                         juce::Colour (0xff524b41),
-                                         collarCentre.x + collar * 0.45f,
-                                         collarCentre.y + collar * 0.45f, true);
-        g.setGradientFill (collarGrad);
-        g.fillEllipse (collarCentre.x - collar * 0.5f, collarCentre.y - collar * 0.5f, collar, collar);
+        g.setColour (legend.withAlpha (0.45f));
+        g.drawEllipse (circle (centre, size * 0.27f + 2.0f), 1.2f);
     }
-
-    const float tip = collar * 0.24f * (bypassed ? 1.0f : -1.0f);
-    const float pressShift = shouldDrawButtonAsDown ? 0.5f : 0.0f;
-    g.setColour (juce::Colours::black.withAlpha (0.72f));
-    g.drawLine (juce::Line<float> (juce::Point<float> (collarCentre.x, collarCentre.y + tip * 0.35f),
-                                   juce::Point<float> (collarCentre.x, collarCentre.y - collar * 0.42f + tip + pressShift)),
-                3.6f);
-    g.setColour (bypassed ? switchCream.darker (0.28f) : switchCream);
-    g.drawLine (juce::Line<float> (juce::Point<float> (collarCentre.x, collarCentre.y + tip * 0.35f),
-                                   juce::Point<float> (collarCentre.x, collarCentre.y - collar * 0.42f + tip + pressShift)),
-                2.2f);
-
-    // Status jewel LED on the right (warm brass = active, red = bypassed).
-    const float ledRadius = 4.5f;
-    const auto ledCentre = juce::Point<float> (bounds.getRight() - 14.0f, bounds.getCentreY());
-    const auto ledColour = bypassed ? semanticAlert : accentBrass;
-    g.setColour (ledColour.withAlpha (0.28f));
-    g.fillEllipse (ledCentre.x - ledRadius * 1.9f, ledCentre.y - ledRadius * 1.9f,
-                   ledRadius * 3.8f, ledRadius * 3.8f);
-    g.setColour (ledColour);
-    g.fillEllipse (ledCentre.x - ledRadius, ledCentre.y - ledRadius,
-                   ledRadius * 2.0f, ledRadius * 2.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.65f));
-    g.fillEllipse (ledCentre.x - ledRadius * 0.45f, ledCentre.y - ledRadius * 0.55f,
-                   ledRadius * 0.65f, ledRadius * 0.55f);
-
-    // Label in the center.
-    auto textArea = bounds.withTrimmedLeft (collar + 18.0f).withTrimmedRight (24.0f);
-    g.setColour (creamText);
-    g.setFont (juce::FontOptions (fontLabel, juce::Font::bold));
-    g.drawFittedText (bypassed ? "BYPASSED" : button.getButtonText(),
-                      textArea.toNearestInt(), juce::Justification::centredLeft, 1);
+    drawJewel (g, { bounds.getX() + bounds.getWidth() * 0.75f, centre.y }, size * 0.15f, processing);
+    drawFocusRing (g, button.hasKeyboardFocus (true), bounds);
 }
 
 void TubeCompLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
                                         int, int, int, int, juce::ComboBox& box)
 {
-    auto bounds = juce::Rectangle<float> (0.0f, 0.0f,
-                                          static_cast<float> (width),
-                                          static_cast<float> (height)).reduced (0.5f);
-    const bool hovered = box.isMouseOver();
-    const bool focused = box.hasKeyboardFocus (true);
-
-    g.setColour (juce::Colours::black.withAlpha (0.50f));
-    g.fillRoundedRectangle (bounds.translated (1.0f, 1.5f), radiusSmall);
-
-    const auto fill = isButtonDown ? controlFillActive
-                    : (hovered ? controlFillHover : knobBodyDark.interpolatedWith (controlFill, 0.55f));
-    juce::ColourGradient grad (fill.brighter (0.06f), bounds.getX(), bounds.getY(),
-                               fill.darker (0.22f), bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill (grad);
+    auto bounds = juce::Rectangle<int> (width, height).toFloat();
+    g.setColour (isButtonDown || box.isMouseOver (true) ? controlFillHover : controlFill);
     g.fillRoundedRectangle (bounds, radiusSmall);
+    drawFocusRing (g, box.hasKeyboardFocus (true), bounds);
 
-    g.setColour (focused ? accentBrass : (hovered ? controlBorderHover : controlBorder));
-    g.drawRoundedRectangle (bounds, radiusSmall, focused ? 1.5f : 1.1f);
-
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
-    g.drawLine (bounds.getX() + radiusSmall, bounds.getY() + 1.0f,
-                bounds.getRight() - radiusSmall, bounds.getY() + 1.0f, 1.0f);
-
-    const auto arrowZone = bounds.removeFromRight (juce::jmin (bounds.getHeight(), 22.0f));
+    const auto c = bounds.removeFromRight (24.0f).getCentre();
     juce::Path arrow;
-    const auto c = arrowZone.getCentre();
     arrow.addTriangle (c.x - 4.0f, c.y - 2.0f, c.x + 4.0f, c.y - 2.0f, c.x, c.y + 3.0f);
-    g.setColour (hovered || isButtonDown ? accentBrass : dimText);
+    g.setColour (legend);
     g.fillPath (arrow);
-}
-
-juce::Font TubeCompLookAndFeel::getLabelFont (juce::Label&)
-{
-    return juce::FontOptions (fontLabel, juce::Font::bold);
 }
 
 void TubeCompLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
-    const int arrowWidth = juce::jmin (box.getHeight(), 22);
-    label.setBounds (8, 1, juce::jmax (1, box.getWidth() - arrowWidth - 10), box.getHeight() - 2);
+    label.setBounds (box.getLocalBounds().withTrimmedLeft (space4).withTrimmedRight (space24));
     label.setFont (getComboBoxFont (box));
     label.setJustificationType (juce::Justification::centredLeft);
-    label.setMinimumHorizontalScale (0.70f);
 }
 
-juce::Font TubeCompLookAndFeel::getComboBoxFont (juce::ComboBox&)
+void TubeCompLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area,
+                                                      const juce::String& sectionName)
 {
-    return juce::FontOptions (fontLabel, juce::Font::bold);
+    g.setFont (panelFont (fontLabel).withExtraKerningFactor (0.10f));
+    g.setColour (findColour (juce::PopupMenu::headerTextColourId));
+    g.drawFittedText (sectionName, area.reduced (space12, 0), juce::Justification::centredLeft, 1);
 }
 
-juce::Font TubeCompLookAndFeel::getPopupMenuFont()
+juce::Font TubeCompLookAndFeel::getComboBoxFont (juce::ComboBox&) { return panelFont (fontValue); }
+juce::Font TubeCompLookAndFeel::getPopupMenuFont()                { return panelFont (fontSection, false); }
+juce::Font TubeCompLookAndFeel::getAlertWindowTitleFont()         { return panelFont (fontSection); }
+juce::Font TubeCompLookAndFeel::getAlertWindowMessageFont()       { return panelFont (fontValue, false); }
+juce::Font TubeCompLookAndFeel::getAlertWindowFont()              { return panelFont (fontValue, false); }
+
+juce::Rectangle<int> TubeCompLookAndFeel::getTooltipBounds (const juce::String& text, juce::Point<int> screenPos,
+                                                            juce::Rectangle<int> parentArea)
 {
-    return juce::FontOptions (fontSection);
+    const auto layout = layoutTooltip (text);
+    const auto size = juce::Rectangle<float> (layout.getWidth() + static_cast<float> (space16),
+                                              layout.getHeight() + static_cast<float> (space12))
+                          .getSmallestIntegerContainer();
+    return size.withPosition (screenPos.translated (space12, space16)).constrainedWithin (parentArea);
+}
+
+void TubeCompLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)
+{
+    const auto bounds = juce::Rectangle<int> (width, height).toFloat();
+    g.fillAll (phenolic);
+    g.setColour (controlFillOn);
+    g.drawRect (bounds, 1.0f);
+    layoutTooltip (text).draw (g, bounds.reduced (static_cast<float> (space8), 6.0f));
 }

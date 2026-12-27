@@ -4,9 +4,10 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /**
-    Analog-style VU meter: backlit cream dial face, black tapered needle with
-    damped moving-coil ballistics, peak-hold marker, clip/overload jewel LED,
-    and an engraved dark movement mask bar carrying the meter caption.
+    Analog-style VU meter: arched cream dial behind a black bakelite bezel,
+    tapered needle with damped moving-coil ballistics, peak-hold marker, and a
+    lower mask bar carrying the caption, a clip dot and, on the large gain
+    reduction meter, the highest reduction seen since the last click.
 */
 class VUMeterComponent : public juce::Component,
                          public juce::SettableTooltipClient,
@@ -30,6 +31,9 @@ public:
     void setMeterLabel (juce::String newLabel) { label = std::move (newLabel); repaint(); }
     void setDisplayMode (DisplayMode newMode) noexcept;
 
+    /** Prints the running gain reduction peak in the mask bar; a click resets it. */
+    void setPeakReadoutVisible (bool shouldShow);
+
     /** Pure scale conversions exposed for regression tests and consistent UI calibration. */
     static float levelDbFsToVuNormalised (float levelDbFs) noexcept;
     static float gainReductionDbToNormalised (float gainReductionDb) noexcept;
@@ -38,6 +42,7 @@ public:
                                     float target, float dt) noexcept;
 
     void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
 
 private:
     void timerCallback() override;
@@ -49,7 +54,9 @@ private:
     float needleVelocity = 0.0f;   // spring state for the VU ballistics
     float peakHold01 = 0.0f;       // peak-hold indicator along the arc
     float peakHoldTimerSec = 0.0f; // hold duration before smooth decay
-    float clipLedAlpha = 0.0f;     // clip / heavy-GR jewel brightness
+    float clipLedAlpha = 0.0f;     // clip / heavy-GR dot brightness
+    float peakDb = 0.0f;           // highest gain reduction since the last reset
+    bool showPeakReadout = false;
     double lastPhysicsTimeSeconds = 0.0;
     DisplayMode displayMode = DisplayMode::level;
 };

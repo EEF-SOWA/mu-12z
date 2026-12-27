@@ -20,8 +20,8 @@ public:
     ~TubeCompAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
-    /** Static faceplate: chassis, texture, bays, legends, screws. Rendered once
-        per resize into an image so the 15 Hz repaint stays cheap. */
+    /** Static faceplate: chassis, enamel, hairlines, engraving, screws. Rendered
+        once per resize into an image so repaints stay cheap. */
     void paintPanel (juce::Graphics&);
     void rebuildPanelCache();
     void resized() override;
@@ -40,71 +40,50 @@ private:
     void updateTimeConstantDimming();
     void updateLookAheadDimming();
     void updateMeterMode();
-    void updateReadout (juce::Component* source);
+    void updateReadout();
     int getDisplayedProgram() const;
+    juce::String getDisplayedPresetName() const;
+
+    void selectFactoryPreset (int index);
+    void showPresetMenu();
+    void askForPresetName();
+    void savePreset (const juce::String& name);
+    void confirm (const juce::String& title, const juce::String& message,
+                  const juce::String& action, std::function<void()> onConfirm);
+    void showDialog (std::function<void (int)> onClose);
+
+    void selectABSlot (int slot);
+    void updateABButtons();
 
     TubeCompAudioProcessor& processorRef;
     TubeCompLookAndFeel lookAndFeel;
 
-    /** Rotary slider with shift-key fine drag. */
-    class FineSlider : public juce::Slider
-    {
-    public:
-        void mouseDrag (const juce::MouseEvent& e) override
-        {
-            if (e.mods.isShiftDown() && gestureActive)
-            {
-                const auto scaled = dragStart + (e.position - dragStart) * fineFactor;
-                juce::Slider::mouseDrag (e.withNewPosition (scaled));
-                return;
-            }
-            juce::Slider::mouseDrag (e);
-        }
-        void mouseDown (const juce::MouseEvent& e) override
-        {
-            gestureActive = true;
-            dragStart = e.position;
-            juce::Slider::mouseDown (e);
-        }
-        void mouseUp (const juce::MouseEvent& e) override
-        {
-            gestureActive = false;
-            juce::Slider::mouseUp (e);
-        }
-    private:
-        static constexpr float fineFactor = 0.15f;
-        juce::Point<float> dragStart;
-        bool gestureActive = false;
-    };
-
     VUMeterComponent leftMeter { "L OUT" }, rightMeter { "R OUT" };
     VUMeterComponent gainReductionMeter { "GAIN REDUCTION" };
     juce::ToggleButton bypassButton { "BYPASS" };
-    juce::ComboBox meterModeBox;
-    juce::Label meterModeLabel;
+    juce::Label bypassLabel;
 
-    FineSlider thresholdSlider, ratioSlider, attackSlider, releaseSlider, kneeSlider;
-    FineSlider lookAheadSlider, sidechainHPFSlider, biasDriveSlider;
-    FineSlider inputGainSlider, outputGainSlider, driveSlider, harmonicsSlider, brightnessSlider, mixSlider;
-    juce::ComboBox oversampleBox, circuitModelBox, topologyBox, timeConstantBox, linkModeBox,
-        transformerBox;
+    PanelSlider thresholdSlider, ratioSlider, attackSlider, releaseSlider, kneeSlider;
+    PanelSlider lookAheadSlider, sidechainHPFSlider, biasDriveSlider;
+    PanelSlider inputGainSlider, outputGainSlider, driveSlider, harmonicsSlider, brightnessSlider, mixSlider;
+    PanelSlider oversampleSwitch, circuitModelSwitch, topologySwitch, timeConstantSwitch, linkModeSwitch,
+        transformerSwitch, meterModeSwitch;
     juce::Label thresholdLabel, ratioLabel, attackLabel, releaseLabel, kneeLabel;
     juce::Label lookAheadLabel, sidechainHPFLabel, biasDriveLabel;
     juce::Label inputGainLabel, outputGainLabel, driveLabel, harmonicsLabel, brightnessLabel, mixLabel,
         oversampleLabel, circuitModelLabel, topologyLabel, timeConstantLabel, linkModeLabel,
-        transformerLabel;
-    juce::Label compressorSectionLabel, tubeSectionLabel;
+        transformerLabel, meterModeLabel;
 
-    // Toolbar: preset prev/next + name, undo/redo, A/B compare, UI scale.
-    juce::TextButton presetPrevButton { "<" }, presetNextButton { ">" };
-    juce::Label presetNameLabel;
+    // Toolbar: preset prev/next + browser, undo/redo, A/B compare, UI scale.
+    juce::TextButton presetPrevButton { juce::String::charToString (0x2039) },
+        presetNextButton { juce::String::charToString (0x203a) };
+    juce::TextButton presetButton;
     juce::TextButton undoButton { "UNDO" }, redoButton { "REDO" };
-    juce::TextButton abButton { "A/B" };
+    juce::TextButton slotAButton { "A" }, slotBButton { "B" }, copySlotButton;
     juce::ComboBox sizeBox;
     juce::Label sizeLabel;
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
     std::unique_ptr<SliderAttachment> thresholdAttachment, ratioAttachment, attackAttachment,
@@ -112,7 +91,7 @@ private:
     std::unique_ptr<SliderAttachment> lookAheadAttachment, sidechainHPFAttachment, biasDriveAttachment;
     std::unique_ptr<SliderAttachment> inputGainAttachment, outputGainAttachment, driveAttachment,
         harmonicsAttachment, brightnessAttachment, mixAttachment;
-    std::unique_ptr<ComboBoxAttachment> oversampleAttachment, circuitModelAttachment, topologyAttachment,
+    std::unique_ptr<SliderAttachment> oversampleAttachment, circuitModelAttachment, topologyAttachment,
         timeConstantAttachment, linkModeAttachment, transformerAttachment;
     std::unique_ptr<ButtonAttachment> bypassAttachment;
 
@@ -125,11 +104,13 @@ private:
     static constexpr int maxUndoDepth = 64;
 
     juce::String readoutText;
-    std::vector<std::pair<juce::Slider*, juce::String>> readoutMap;
-    std::vector<std::pair<juce::ComboBox*, juce::String>> readoutComboMap;
+    juce::Slider* hoveredSlider = nullptr;
 
     juce::Image panelCache;
     float panelCacheScale = 1.0f;
+
+    std::unique_ptr<juce::AlertWindow> dialog;
+    juce::TooltipWindow tooltipWindow { this };
 
 #if defined(MELATONIN_INSPECTOR_ENABLED)
     melatonin::Inspector inspector { *this, false };

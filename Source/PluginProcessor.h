@@ -7,6 +7,7 @@
 #include "DSP/TransformerStage.h"
 #include "DSP/Compressor.h"
 #include "DSP/DryDelayLine.h"
+#include "PresetManager.h"
 
 namespace ParamIDs
 {
@@ -76,6 +77,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    PresetManager presets { apvts };
 
     // UI metering accessors -- safe to poll from the message thread.
     float getGainReductionDb() const noexcept { return compressor.getCurrentGainReductionDb(); }
