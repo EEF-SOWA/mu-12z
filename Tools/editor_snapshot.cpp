@@ -36,6 +36,7 @@ int main (int argc, char** argv)
 
     const juce::File file (outputPath);
     file.getParentDirectory().createDirectory();
+    file.deleteFile();
 
     juce::PNGImageFormat pngFormat;
     if (auto stream = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream()))

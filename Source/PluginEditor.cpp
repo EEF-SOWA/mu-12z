@@ -6,32 +6,16 @@
 
 namespace
 {
-    // Fairchild 670 reference palette: graphite panel, ivory engraved legends,
-    // cream switch caps, and a two-tone channel caption where the secondary
-    // channel is picked out in red. The 670's characteristic move is printing
-    // the scale on the panel around each knob, so the panel does most of the
-    // visual work and the controls stay plain black hardware.
-    // This is an original EON surface: the layout grammar is referenced, not
-    // the commercial product's faceplate, logo, or artwork.
-    const juce::Colour panelTop    { 0xff2c2c29 };
-    const juce::Colour panelBottom { 0xff131311 };
-    const juce::Colour panelEdge   { 0xff08090a };
-    const juce::Colour plateCream  { 0xffe9dfc6 };
-    const juce::Colour plateShadow { 0xff111315 };
-    const juce::Colour screwColour { 0xffa9a096 };
-    const juce::Colour creamText   { 0xfff6ecd2 };
-    const juce::Colour dimText     { 0xffd8c9a6 };
-    const juce::Colour accentGold  { 0xffe4bd6a };
-    const juce::Colour accentRed   { 0xffc8503c };
+    using namespace TubeCompTokens;
 
-    constexpr int channelHeaderHeight = 20;
+    constexpr int sectionHeaderHeight = 24;
     constexpr int legendLineHeight = 16;
-    constexpr int channelColumnGap = 14;
+    constexpr int valueLineHeight = 16;
+    constexpr int toolbarHeight = 44;
+    constexpr int namePlateHeight = 40;
 
-    // Two small tiles stand in for paint and age: a low-frequency cloud that
-    // varies across the panel, and full-resolution grain. Both are generated
-    // once and tiled by the painter, so the faceplate keeps its tooth at any
-    // window size without shipping a photograph of someone else's hardware.
+    // Two procedural tiles for enamel paint variation and fine matte grain,
+    // generated once and tiled by the static panel cache.
     const juce::Image& panelCloudTile()
     {
         static const juce::Image tile = []
@@ -46,7 +30,7 @@ namespace
                     const bool light = random.nextBool();
                     small.setPixelAt (x, y, (light ? juce::Colours::white
                                                    : juce::Colours::black)
-                                                .withAlpha (0.010f + a * 0.030f));
+                                                .withAlpha (0.008f + a * 0.024f));
                 }
             }
 
@@ -69,13 +53,12 @@ namespace
             {
                 for (int x = 0; x < 256; ++x)
                 {
-                    const float a = random.nextFloat();
-                    if (a > 0.55f)
+                    if (random.nextFloat() > 0.50f)
                         continue;
                     const bool light = random.nextBool();
                     image.setPixelAt (x, y, (light ? juce::Colours::white
                                                    : juce::Colours::black)
-                                                .withAlpha (random.nextFloat() * 0.055f));
+                                                .withAlpha (random.nextFloat() * 0.042f));
                 }
             }
             return image;
@@ -87,361 +70,355 @@ namespace
     {
         juce::Rectangle<int> toolbar;
         juce::Rectangle<int> face;
-        juce::Rectangle<int> upperStrip;
-        juce::Rectangle<int> lowerStrip;
+        juce::Rectangle<int> heroStrip;
+        juce::Rectangle<int> heroGroupFrame;
+        juce::Rectangle<int> envelopeGroupArea;
+        juce::Rectangle<int> tubeStrip;
         juce::Rectangle<int> utilityStrip;
+        juce::Rectangle<int> utilityKnobArea;
+        juce::Rectangle<int> utilitySwitchArea;
         juce::Rectangle<int> namePlate;
-        juce::Rectangle<int> footer;
     };
 
     EditorLayout makeEditorLayout (juce::Rectangle<int> bounds)
     {
-        // The 670 sits in a shallow chassis: a thin cream name plate along the
-        // bottom, and the control field filling everything above it.
-        auto frame = bounds.reduced (18, 12);
+        auto frame = bounds.reduced (space16, space12);
         EditorLayout layout;
-        layout.namePlate = frame.removeFromBottom (38);
-        layout.footer = frame.removeFromBottom (18);
-        layout.toolbar = frame.removeFromTop (26);
+
+        layout.toolbar = frame.removeFromTop (toolbarHeight);
+        frame.removeFromTop (space8);
+        layout.namePlate = frame.removeFromBottom (namePlateHeight);
+        frame.removeFromBottom (space8);
         layout.face = frame;
 
-        // The two channel decks and the utility deck form one inset control
-        // field. The utility band takes a deliberate share of the height at
-        // every window size so its two switch ranks never collapse into the
-        // channel legends.
-        auto field = layout.face.reduced (12, 8);
-        const int utilityHeight = juce::jlimit (146, 174,
-                                                juce::roundToInt (field.getHeight() * 0.22f));
-        constexpr int utilityGap = 14;
+        // Three deliberate vertical tiers inside the faceplate:
+        // 1) Hero Dynamics + GR VU bay (~42%)
+        // 2) Tube Stage + Stereo L/R VU bay (~29%)
+        // 3) Recessed Utility Trims + 4x2 Mode Matrix (~29%, capped cleanly)
+        auto field = layout.face.reduced (space16, space12);
+        const int utilityHeight = juce::jlimit (162, 200,
+                                                juce::roundToInt (field.getHeight() * 0.26f));
         layout.utilityStrip = field.removeFromBottom (utilityHeight);
-        field.removeFromBottom (utilityGap);
-        constexpr int rowGap = 8;
-        const int rowHeight = (field.getHeight() - rowGap) / 2;
-        layout.upperStrip = field.removeFromTop (rowHeight);
-        field.removeFromTop (rowGap);
-        layout.lowerStrip = field;
+        field.removeFromBottom (space12);
+
+        const int remaining = field.getHeight() - space12;
+        const int heroHeight = juce::roundToInt (remaining * 0.59f);
+        layout.heroStrip = field.removeFromTop (heroHeight);
+        field.removeFromTop (space12);
+        layout.tubeStrip = field;
+
+        // Split Hero Strip horizontally: framed Hero Group (GR VU + Threshold + Ratio)
+        // on the left (~60%), secondary Envelope controls (Attack, Release, Knee) on the right.
+        auto heroBody = layout.heroStrip;
+        heroBody.removeFromTop (sectionHeaderHeight + space8);
+        const int heroGroupWidth = juce::jlimit (500, 860,
+                                                 juce::roundToInt (heroBody.getWidth() * 0.59f));
+        layout.heroGroupFrame = heroBody.removeFromLeft (heroGroupWidth);
+        heroBody.removeFromLeft (space16);
+        layout.envelopeGroupArea = heroBody;
+
+        // Split Utility Strip horizontally: 4 trim knobs on the left, 4x2 mode matrix on the right.
+        auto utilityBody = layout.utilityStrip.reduced (space16, space12);
+        constexpr int switchColumns = 4;
+        const int minSwitchBlockWidth = switchColumns * 116 + space12 * (switchColumns - 1);
+        const int switchBlockWidth = juce::jmin (utilityBody.getWidth() - 280,
+                                                 juce::jmax (minSwitchBlockWidth,
+                                                             juce::roundToInt (utilityBody.getWidth() * 0.60f)));
+        layout.utilitySwitchArea = utilityBody.removeFromRight (juce::jmax (minSwitchBlockWidth, switchBlockWidth));
+        utilityBody.removeFromRight (space16);
+        layout.utilityKnobArea = utilityBody;
+
         return layout;
     }
 
-    /** A channel control cell: a shared legend baseline above one fitted knob.
-        Keeping the label in the cell's top row makes every control in a deck
-        share one typographic line, regardless of its knob diameter. */
-    void placeKnob (juce::Rectangle<int> bounds, juce::Slider& slider, juce::Label& label,
-                    int maxKnobSize, bool alignToTop = false)
+    /** Places one label + rotary knob (with built-in TextBoxBelow value readout)
+        tightly stacked so the label always sits 4 px above the control. */
+    void placeKnobCell (juce::Rectangle<int> cell, juce::Slider& slider, juce::Label& label,
+                        int targetDialSize, float labelFontSize)
     {
-        auto cell = bounds.reduced (2, 0);
-        if (alignToTop)
-        {
-            auto labelArea = cell.removeFromTop (legendLineHeight);
-            cell.removeFromTop (5);
-            const int knobSize = juce::jmax (1, juce::jmin (maxKnobSize,
-                                                            juce::jmin (cell.getWidth(),
-                                                                        cell.getHeight())));
-            slider.setBounds (cell.removeFromTop (knobSize)
-                                  .withSizeKeepingCentre (knobSize, knobSize));
-            label.setBounds (labelArea.reduced (1, 0));
-            return;
-        }
+        const int maxDialFromHeight = cell.getHeight() - legendLineHeight - labelGap - valueLineHeight - labelGap;
+        const int dialSize = juce::jmax (44, juce::jmin (targetDialSize,
+                                                         juce::jmin (cell.getWidth(), maxDialFromHeight)));
+        const int sliderHeight = dialSize + labelGap + valueLineHeight;
+        const int sliderWidth = juce::jmax (dialSize, juce::jmin (cell.getWidth(), dialSize + space16));
+        const int totalHeight = legendLineHeight + labelGap + sliderHeight;
 
-        const int knobSize = juce::jmax (1, juce::jmin (maxKnobSize,
-                                                        juce::jmin (cell.getWidth(),
-                                                                    cell.getHeight() - legendLineHeight - 5)));
-        const int clusterHeight = legendLineHeight + 5 + knobSize;
-        auto cluster = cell.withSizeKeepingCentre (cell.getWidth(), clusterHeight);
+        auto cluster = cell.withSizeKeepingCentre (cell.getWidth(), totalHeight);
         auto labelArea = cluster.removeFromTop (legendLineHeight);
-        cluster.removeFromTop (5);
+        cluster.removeFromTop (labelGap);
 
-        slider.setBounds (cluster.withSizeKeepingCentre (knobSize, knobSize));
-        label.setBounds (labelArea.reduced (1, 0));
+        label.setFont (juce::FontOptions (labelFontSize, juce::Font::bold));
+        label.setMinimumHorizontalScale (0.78f);
+        label.setBounds (labelArea);
+        slider.setBounds (cluster.withSizeKeepingCentre (sliderWidth, sliderHeight));
     }
 
     void placeKnobRow (juce::Rectangle<int> row,
                        std::initializer_list<std::pair<juce::Slider*, juce::Label*>> controls,
-                       int maxKnobSize)
+                       int targetDialSize, int gap, float labelFontSize)
     {
         const int count = static_cast<int> (controls.size());
-        const int usableWidth = juce::jmax (0, row.getWidth() - channelColumnGap * (count - 1));
-        const int baseCellWidth = count > 0 ? usableWidth / count : 0;
-        const int extraPixels = count > 0 ? usableWidth % count : 0;
+        if (count <= 0)
+            return;
+
+        const int usableWidth = juce::jmax (0, row.getWidth() - gap * (count - 1));
+        const int baseWidth = usableWidth / count;
+        const int extra = usableWidth % count;
         int index = 0;
 
         for (auto [slider, label] : controls)
         {
-            const int cellWidth = baseCellWidth + (index < extraPixels ? 1 : 0);
+            const int cellWidth = baseWidth + (index < extra ? 1 : 0);
             auto cell = row.removeFromLeft (cellWidth);
-            label->setFont (juce::FontOptions (8.8f, juce::Font::bold));
-            label->setMinimumHorizontalScale (0.55f);
-            placeKnob (cell, *slider, *label, maxKnobSize, true);
-
+            placeKnobCell (cell, *slider, *label, targetDialSize, labelFontSize);
             if (++index < count)
-                row.removeFromLeft (channelColumnGap);
+                row.removeFromLeft (gap);
         }
     }
 
     void setupRotary (juce::Slider& slider, juce::Label& label, const juce::String& text,
-                       const juce::String& function, juce::Component& parent, bool big)
+                      const juce::String& tooltip, juce::Component& parent,
+                      float labelFontSize, int decimalPlaces = 2)
     {
-        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        slider.setColour (juce::Slider::textBoxTextColourId, creamText);
-        slider.setTooltip (text);
-        slider.setNumDecimalPlacesToDisplay (text == "Ratio" ? 1 : 2);
+        // Add to parent first so setTextBoxStyle() invokes TubeCompLookAndFeel::createSliderTextBox().
         parent.addAndMakeVisible (slider);
+        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 84, valueLineHeight);
+        slider.setColour (juce::Slider::textBoxTextColourId, dimText);
+        slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0x50090807));
+        slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        slider.setTooltip (text + " - " + tooltip + " (double-click to reset, Shift-drag for fine control)");
+        slider.setNumDecimalPlacesToDisplay (decimalPlaces);
+        slider.setWantsKeyboardFocus (true);
 
-        // The 670 silkscreens a short all-caps legend above each control and
-        // keeps the functional description in the tooltip, so the faceplate
-        // stays uncluttered like the hardware.
         label.setText (text.toUpperCase(), juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
         label.setColour (juce::Label::textColourId, creamText);
-        label.setFont (juce::FontOptions (big ? 10.0f : 9.5f, juce::Font::bold));
-        label.setMinimumHorizontalScale (0.72f);
-        juce::ignoreUnused (function);
+        label.setFont (juce::FontOptions (labelFontSize, juce::Font::bold));
+        label.setMinimumHorizontalScale (0.78f);
         parent.addAndMakeVisible (label);
     }
 
     void drawScrew (juce::Graphics& g, juce::Point<float> centre)
     {
-        // Slotted pan-head screw: dark seat, turned chrome dome, slot cut with
-        // a lit lower lip. The worn heads in the reference are never uniform,
-        // so the bevel is slightly brighter on the upper left only.
-        g.setColour (juce::Colours::black.withAlpha (0.65f));
-        g.fillEllipse (centre.x - 6.0f, centre.y - 5.0f, 12.0f, 12.0f);
-        juce::ColourGradient head (juce::Colour (0xffd8d0c2), centre.x - 3.0f, centre.y - 3.5f,
-                                   juce::Colour (0xff57504a), centre.x + 3.5f, centre.y + 3.5f,
-                                   true);
+        g.setColour (juce::Colours::black.withAlpha (0.68f));
+        g.fillEllipse (centre.x - 5.5f, centre.y - 4.5f, 11.0f, 11.0f);
+        juce::ColourGradient head (juce::Colour (0xffd8cfbe), centre.x - 3.0f, centre.y - 3.0f,
+                                   juce::Colour (0xff524c44), centre.x + 3.5f, centre.y + 3.5f, true);
         g.setGradientFill (head);
         g.fillEllipse (centre.x - 4.5f, centre.y - 4.5f, 9.0f, 9.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.drawEllipse (centre.x - 4.2f, centre.y - 4.2f, 8.4f, 8.4f, 0.8f);
-        g.setColour (juce::Colour (0xff141312));
-        g.drawLine (centre.x - 3.0f, centre.y - 0.4f, centre.x + 3.0f, centre.y - 0.4f, 1.5f);
-        g.setColour (juce::Colours::white.withAlpha (0.30f));
-        g.drawLine (centre.x - 3.0f, centre.y + 0.6f, centre.x + 3.0f, centre.y + 0.6f, 0.7f);
+        g.setColour (juce::Colours::white.withAlpha (0.32f));
+        g.drawEllipse (centre.x - 4.1f, centre.y - 4.1f, 8.2f, 8.2f, 0.8f);
+        g.setColour (juce::Colour (0xff141311));
+        g.drawLine (centre.x - 3.0f, centre.y - 0.3f, centre.x + 3.0f, centre.y - 0.3f, 1.4f);
+        g.setColour (juce::Colours::white.withAlpha (0.28f));
+        g.drawLine (centre.x - 3.0f, centre.y + 0.7f, centre.x + 3.0f, centre.y + 0.7f, 0.7f);
     }
 
-    /** Engraved strip caption used to head each dual-mono channel row. */
-    void drawStripHeader (juce::Graphics& g, juce::Rectangle<int> header,
-                          const juce::String& title, const juce::String& sub)
+    void drawSectionHeader (juce::Graphics& g, juce::Rectangle<int> header,
+                            const juce::String& title, const juce::String& sub,
+                            bool accentRule, int leftTextIndent = 0)
     {
         auto r = header.toFloat();
+        auto textRow = r.removeFromTop (20.0f);
+        auto titleBox = textRow.removeFromLeft (textRow.getWidth() * 0.62f);
+        if (leftTextIndent > 0)
+            titleBox.removeFromLeft (static_cast<float> (leftTextIndent));
+
         g.setColour (creamText);
-        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
-        g.drawText (title, r.removeFromLeft (juce::roundToInt (r.getWidth() * 0.66f)),
-                    juce::Justification::centredLeft);
-        g.setColour (accentRed);
-        g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-        g.drawText (sub, r, juce::Justification::centredRight);
+        g.setFont (juce::FontOptions (fontSection, juce::Font::bold));
+        g.drawText (title, titleBox, juce::Justification::centredLeft);
+
+        g.setColour (dimText);
+        g.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+        g.drawText (sub, textRow, juce::Justification::centredRight);
+
+        g.setColour (accentRule ? accentBrass.withAlpha (0.34f) : controlBorder.withAlpha (0.50f));
+        g.fillRect (r.getX(), r.getBottom() - 1.0f, r.getWidth(), 1.0f);
     }
 
-    /** Places one meter plus five equal control cells in a channel deck. */
-    void placeChannelStrip (juce::Rectangle<int> strip, juce::Component& meter,
-                           std::initializer_list<std::pair<juce::Slider*, juce::Label*>> controls,
-                           juce::Slider* ringDial = nullptr,
-                           juce::Label* ringLabel = nullptr)
+    void placeUtilityControl (juce::Rectangle<int> cell, juce::Label& label, juce::Component& control)
     {
-        auto body = strip.reduced (14, 0);
-        body.removeFromTop (channelHeaderHeight);
-        body = body.reduced (0, 4);
+        constexpr int comboHeight = 36; // >= 32px click-target hard gate
+        const int stackHeight = legendLineHeight + labelGap + comboHeight;
+        auto stack = cell.withSizeKeepingCentre (cell.getWidth(), juce::jmin (cell.getHeight(), stackHeight));
 
-        // Landscape instrument window. The extra height over the old 0.72
-        // aspect gives the printed arc and its figures room without enlarging
-        // the black movement mask.
-        const int meterWidth = juce::jlimit (150, 198,
-                                             juce::roundToInt (body.getWidth() * 0.16f));
-        const int meterHeight = juce::jmin (body.getHeight(), juce::roundToInt (meterWidth * 0.80f));
-        meter.setBounds (body.removeFromLeft (meterWidth)
-                             .withSizeKeepingCentre (meterWidth, meterHeight));
-        body.removeFromLeft (18);
-
-        // One knob scale for the whole deck. The cell width decides the
-        // horizontal fit; row height only raises the cap on large windows.
-        const int maxKnobSize = juce::jlimit (120, 220,
-                                              juce::roundToInt (body.getHeight() * 0.80f));
-        const int count = static_cast<int> (controls.size()) + (ringDial != nullptr ? 1 : 0);
-        const int usableWidth = juce::jmax (0, body.getWidth()
-                                                   - channelColumnGap * juce::jmax (0, count - 1));
-        const int ringBonus = ringDial != nullptr ? 14 : 0;
-        const int distributableWidth = juce::jmax (0, usableWidth - ringBonus);
-        const int baseCellWidth = count > 0 ? distributableWidth / count : 0;
-        const int extraPixels = count > 0 ? distributableWidth % count : 0;
-        int column = 0;
-
-        if (ringDial != nullptr && ringLabel != nullptr)
-        {
-            const int cellWidth = baseCellWidth + (extraPixels > 0 ? 1 : 0) + ringBonus;
-            auto cell = body.removeFromLeft (cellWidth);
-            const int dialSize = juce::jmax (1, juce::jmin (maxKnobSize + ringBonus,
-                                                            juce::jmin (cell.getWidth() - 4,
-                                                                        cell.getHeight() - legendLineHeight - 5)));
-            const int clusterHeight = legendLineHeight + 5 + dialSize;
-            auto cluster = cell.withSizeKeepingCentre (cell.getWidth(), clusterHeight);
-            auto labelArea = cluster.removeFromTop (legendLineHeight);
-            cluster.removeFromTop (5);
-            ringDial->setBounds (cluster.withSizeKeepingCentre (dialSize, dialSize));
-            ringLabel->setBounds (labelArea.reduced (1, 0));
-            ++column;
-            if (controls.size() > 0)
-                body.removeFromLeft (channelColumnGap);
-        }
-
-        for (auto [slider, label] : controls)
-        {
-            const int cellWidth = baseCellWidth + (column < extraPixels ? 1 : 0);
-            auto cell = body.removeFromLeft (cellWidth);
-            placeKnob (cell, *slider, *label, maxKnobSize);
-            ++column;
-            if (column < count)
-                body.removeFromLeft (channelColumnGap);
-        }
-    }
-
-    /** Small engraved caption above a combo box or switch in the utility row. */
-    void placeUtilityControl (juce::Rectangle<int> area, juce::Label& label, juce::Component& control)
-    {
-        label.setFont (juce::FontOptions (8.8f, juce::Font::bold));
-        label.setMinimumHorizontalScale (0.65f);
-        label.setBounds (area.removeFromTop (legendLineHeight).reduced (1, 0));
-        area.removeFromTop (3);
-        control.setBounds (area.reduced (3, 0));
+        label.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+        label.setMinimumHorizontalScale (0.78f);
+        label.setBounds (stack.removeFromTop (legendLineHeight));
+        stack.removeFromTop (labelGap);
+        control.setBounds (stack);
     }
 }
 
 TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p)
 {
-    // Paint the chassis ourselves so the editor is opaque on both AU and VST3
-    // hosts (some hosts otherwise expose their default green content layer).
     setOpaque (true);
     setBufferedToImage (false);
-    setColour (juce::ResizableWindow::backgroundColourId, panelBottom);
+    setColour (juce::ResizableWindow::backgroundColourId, chassisDark);
     setLookAndFeel (&lookAndFeel);
+
+    // Dedicated Hero GR meter always tracks gain reduction; L/R pair follows Meter Mode.
+    gainReductionMeter.setMeterLabel ("GAIN REDUCTION");
+    gainReductionMeter.setDisplayMode (VUMeterComponent::DisplayMode::gainReduction);
+    gainReductionMeter.setLevelProvider ([this] { return processorRef.getGainReductionDb(); });
 
     addAndMakeVisible (leftMeter);
     addAndMakeVisible (rightMeter);
     addAndMakeVisible (gainReductionMeter);
 
+    bypassButton.setWantsKeyboardFocus (true);
+    bypassButton.setTooltip ("Latency-compensated hardware bypass");
     addAndMakeVisible (bypassButton);
-    bypassButton.setColour (juce::ToggleButton::textColourId, creamText);
+
     meterModeBox.addItemList ({ "Input", "Output", "Gain Reduction" }, 1);
     meterModeBox.setSelectedId (2, juce::dontSendNotification);
+    meterModeBox.setWantsKeyboardFocus (true);
     meterModeBox.onChange = [this] { updateMeterMode(); };
-    meterModeLabel.setText ("Meter Mode", juce::dontSendNotification);
-    meterModeLabel.setTooltip ("Meter source: input, output, or gain reduction");
-    meterModeLabel.setJustificationType (juce::Justification::centred);
-    meterModeLabel.setColour (juce::Label::textColourId, creamText);
-    meterModeLabel.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+    meterModeLabel.setText ("METER MODE", juce::dontSendNotification);
+    meterModeLabel.setTooltip ("Stereo L/R VU source: Input, Output, or Gain Reduction");
+    meterModeLabel.setJustificationType (juce::Justification::centredLeft);
+    meterModeLabel.setColour (juce::Label::textColourId, dimText);
+    meterModeLabel.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
     addAndMakeVisible (meterModeLabel);
     addAndMakeVisible (meterModeBox);
 
-    compressorSectionLabel.setText ("GAIN REDUCTION", juce::dontSendNotification);
-    compressorSectionLabel.setColour (juce::Label::textColourId, dimText);
-    compressorSectionLabel.setJustificationType (juce::Justification::centredLeft);
-    compressorSectionLabel.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-    addAndMakeVisible (compressorSectionLabel);
-    compressorSectionLabel.setVisible (false); // rendered in the recessed card header
+    // Unused legacy section labels kept hidden (headers are painted into panelCache).
+    compressorSectionLabel.setVisible (false);
+    tubeSectionLabel.setVisible (false);
 
-    tubeSectionLabel.setText ("TUBE CIRCUIT", juce::dontSendNotification);
-    tubeSectionLabel.setColour (juce::Label::textColourId, dimText);
-    tubeSectionLabel.setJustificationType (juce::Justification::centredLeft);
-    tubeSectionLabel.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-    addAndMakeVisible (tubeSectionLabel);
-    tubeSectionLabel.setVisible (false); // rendered in the recessed card header
-
-    setupRotary (thresholdSlider, thresholdLabel, "Threshold", "Compressor input level", *this, true);
-    // The threshold dial is the visual anchor of a 670-class faceplate, so it
-    // renders as a large engraved ring rather than a standard knob.
-    thresholdSlider.setNumDecimalPlacesToDisplay (1);
+    // Hero Tier (large engraved ring dials): Threshold + Ratio.
+    setupRotary (thresholdSlider, thresholdLabel, "Threshold", "Compression onset level", *this, fontLabel, 1);
+    setupRotary (ratioSlider, ratioLabel, "Ratio", "Compression slope", *this, fontLabel, 1);
     lookAndFeel.setRingDialStyle (&thresholdSlider, true);
-    setupRotary (ratioSlider, ratioLabel, "Ratio", "Compression slope", *this, false);
-    setupRotary (attackSlider, attackLabel, "Attack", "Envelope rise time", *this, false);
-    setupRotary (releaseSlider, releaseLabel, "Release", "Envelope recovery", *this, false);
-    setupRotary (kneeSlider, kneeLabel, "Knee", "Softness around threshold", *this, false);
-    setupRotary (lookAheadSlider, lookAheadLabel, "Look Ahead", "Predictive detector delay", *this, false);
-    setupRotary (sidechainHPFSlider, sidechainHPFLabel, "S-Chain HPF", "Detector low-cut", *this, false);
+    lookAndFeel.setRingDialStyle (&ratioSlider, true);
 
-    setupRotary (inputGainSlider, inputGainLabel, "Input", "Drive into tube stage", *this, false);
-    setupRotary (driveSlider, driveLabel, "Drive", "12AX7 nonlinear gain", *this, true);
-    setupRotary (harmonicsSlider, harmonicsLabel, "Harmonics", "Odd / even balance", *this, false);
-    setupRotary (brightnessSlider, brightnessLabel, "Brightness", "High-frequency tilt", *this, false);
-    setupRotary (mixSlider, mixLabel, "Mix", "Dry / processed blend", *this, false);
-    setupRotary (outputGainSlider, outputGainLabel, "Output", "Final makeup level", *this, false);
-    setupRotary (biasDriveSlider, biasDriveLabel, "Bias Drive", "Cathode operating point", *this, false);
+    // Standard Tier: Envelope + Tube Stage.
+    setupRotary (attackSlider, attackLabel, "Attack", "Envelope rise time", *this, fontLabel, 1);
+    setupRotary (releaseSlider, releaseLabel, "Release", "Envelope recovery time", *this, fontLabel, 0);
+    setupRotary (kneeSlider, kneeLabel, "Knee", "Soft knee width", *this, fontLabel, 1);
 
-    oversampleBox.addItemList ({ "1x", "2x", "4x", "8x" }, 1);
-    addAndMakeVisible (oversampleBox);
-    oversampleLabel.setText ("O/Sample", juce::dontSendNotification);
-    oversampleLabel.setTooltip ("Oversampling rate");
-    oversampleLabel.setJustificationType (juce::Justification::centred);
-    oversampleLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (oversampleLabel);
+    setupRotary (inputGainSlider, inputGainLabel, "Input", "Drive into compressor and tube stage", *this, fontLabel, 1);
+    setupRotary (driveSlider, driveLabel, "Drive", "12AX7 nonlinear gain", *this, fontLabel, 1);
+    setupRotary (biasDriveSlider, biasDriveLabel, "Bias Drive", "Cathode operating point", *this, fontLabel, 2);
+    setupRotary (harmonicsSlider, harmonicsLabel, "Harmonics", "Odd / even harmonic balance", *this, fontLabel, 2);
+    setupRotary (brightnessSlider, brightnessLabel, "Brightness", "Post-tube high-frequency tilt", *this, fontLabel, 2);
 
-    circuitModelBox.addItemList ({ "Fast", "Tube (WDF)" }, 1);
-    addAndMakeVisible (circuitModelBox);
-    circuitModelLabel.setText ("Circuit", juce::dontSendNotification);
-    circuitModelLabel.setTooltip ("Circuit model: fast waveshaper or WDF tube");
-    circuitModelLabel.setJustificationType (juce::Justification::centred);
-    circuitModelLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (circuitModelLabel);
+    // Utility Tier: Trims & Detector Filters.
+    setupRotary (mixSlider, mixLabel, "Mix", "Dry / wet parallel blend", *this, fontCaption, 2);
+    setupRotary (outputGainSlider, outputGainLabel, "Output", "Final makeup gain", *this, fontCaption, 1);
+    setupRotary (lookAheadSlider, lookAheadLabel, "Look Ahead", "Predictive detector delay (feedforward only)", *this, fontCaption, 1);
+    setupRotary (sidechainHPFSlider, sidechainHPFLabel, "S-Chain HPF", "Sidechain high-pass filter", *this, fontCaption, 0);
 
-    topologyBox.addItemList ({ "Feedforward", "Feedback" }, 1);
-    addAndMakeVisible (topologyBox);
-    topologyLabel.setText ("Detector", juce::dontSendNotification);
-    topologyLabel.setTooltip ("Detector mode: feedforward or feedback");
-    topologyLabel.setJustificationType (juce::Justification::centred);
-    topologyLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (topologyLabel);
+    auto configureUtilityCombo = [this] (juce::ComboBox& box, juce::Label& label,
+                                         const juce::String& title, const juce::String& tip,
+                                         const juce::StringArray& items)
+    {
+        box.addItemList (items, 1);
+        box.setWantsKeyboardFocus (true);
+        box.setTooltip (tip);
+        addAndMakeVisible (box);
 
-    timeConstantBox.addItemList ({ "Custom", "1", "2", "3", "4", "5", "6" }, 1);
-    addAndMakeVisible (timeConstantBox);
-    timeConstantLabel.setText ("Time Const", juce::dontSendNotification);
-    timeConstantLabel.setTooltip ("Fairchild time constant 1-6, or custom attack/release");
-    timeConstantLabel.setJustificationType (juce::Justification::centred);
-    timeConstantLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (timeConstantLabel);
+        label.setText (title.toUpperCase(), juce::dontSendNotification);
+        label.setTooltip (tip);
+        label.setJustificationType (juce::Justification::centredLeft);
+        label.setColour (juce::Label::textColourId, dimText);
+        label.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+        addAndMakeVisible (label);
+    };
 
-    linkModeBox.addItemList ({ "Left/Right", "Linked", "Lat/Ver" }, 1);
-    addAndMakeVisible (linkModeBox);
-    linkModeLabel.setText ("Link", juce::dontSendNotification);
-    linkModeLabel.setTooltip ("Channel link mode");
-    linkModeLabel.setJustificationType (juce::Justification::centred);
-    linkModeLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (linkModeLabel);
-
-    transformerBox.addItemList ({ "Off", "On" }, 1);
-    addAndMakeVisible (transformerBox);
-    transformerLabel.setText ("Iron", juce::dontSendNotification);
-    transformerLabel.setTooltip ("Output transformer: low-band lift, gentle top-octave rolloff, weak core saturation");
-    transformerLabel.setJustificationType (juce::Justification::centred);
-    transformerLabel.setColour (juce::Label::textColourId, creamText);
-    addAndMakeVisible (transformerLabel);
+    configureUtilityCombo (oversampleBox, oversampleLabel, "O/Sample",
+                           "Linear-phase FIR oversampling rate", { "1x", "2x", "4x", "8x" });
+    configureUtilityCombo (circuitModelBox, circuitModelLabel, "Circuit",
+                           "Fast waveshaper or WDF 12AX7 triode model", { "Fast", "Tube (WDF)" });
+    configureUtilityCombo (topologyBox, topologyLabel, "Detector",
+                           "Feedforward or causal vari-mu feedback detector", { "Feedforward", "Feedback" });
+    configureUtilityCombo (timeConstantBox, timeConstantLabel, "Time Const",
+                           "Fairchild time constant 1-6, or Custom Attack/Release",
+                           { "Custom", "1", "2", "3", "4", "5", "6" });
+    configureUtilityCombo (linkModeBox, linkModeLabel, "Link",
+                           "Stereo detector linking: L/R, Linked, or Lat/Ver (M/S)",
+                           { "Left/Right", "Linked", "Lat/Ver" });
+    configureUtilityCombo (transformerBox, transformerLabel, "Iron",
+                           "Output transformer stage: LF weight, odd core saturation, HF rolloff",
+                           { "Off", "On" });
 
     auto& apvts = processorRef.apvts;
-    thresholdAttachment = std::make_unique<SliderAttachment> (apvts, ParamIDs::threshold, thresholdSlider);
-    ratioAttachment      = std::make_unique<SliderAttachment> (apvts, ParamIDs::ratio, ratioSlider);
-    attackAttachment     = std::make_unique<SliderAttachment> (apvts, ParamIDs::attack, attackSlider);
-    releaseAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::release, releaseSlider);
-    kneeAttachment       = std::make_unique<SliderAttachment> (apvts, ParamIDs::knee, kneeSlider);
-    lookAheadAttachment  = std::make_unique<SliderAttachment> (apvts, ParamIDs::lookAhead, lookAheadSlider);
+    thresholdAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::threshold, thresholdSlider);
+    ratioAttachment        = std::make_unique<SliderAttachment> (apvts, ParamIDs::ratio, ratioSlider);
+    attackAttachment       = std::make_unique<SliderAttachment> (apvts, ParamIDs::attack, attackSlider);
+    releaseAttachment      = std::make_unique<SliderAttachment> (apvts, ParamIDs::release, releaseSlider);
+    kneeAttachment         = std::make_unique<SliderAttachment> (apvts, ParamIDs::knee, kneeSlider);
+    lookAheadAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::lookAhead, lookAheadSlider);
     sidechainHPFAttachment = std::make_unique<SliderAttachment> (apvts, ParamIDs::sidechainHPF, sidechainHPFSlider);
 
-    inputGainAttachment  = std::make_unique<SliderAttachment> (apvts, ParamIDs::inputGain, inputGainSlider);
-    outputGainAttachment = std::make_unique<SliderAttachment> (apvts, ParamIDs::outputGain, outputGainSlider);
-    driveAttachment      = std::make_unique<SliderAttachment> (apvts, ParamIDs::drive, driveSlider);
-    harmonicsAttachment  = std::make_unique<SliderAttachment> (apvts, ParamIDs::harmonics, harmonicsSlider);
-    brightnessAttachment = std::make_unique<SliderAttachment> (apvts, ParamIDs::brightness, brightnessSlider);
-    mixAttachment        = std::make_unique<SliderAttachment> (apvts, ParamIDs::mix, mixSlider);
-    biasDriveAttachment  = std::make_unique<SliderAttachment> (apvts, ParamIDs::biasDrive, biasDriveSlider);
-    oversampleAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::oversample, oversampleBox);
-    circuitModelAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::circuitModel, circuitModelBox);
-    topologyAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::topology, topologyBox);
-    timeConstantAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::timeConstant, timeConstantBox);
-    linkModeAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::linkMode, linkModeBox);
-    transformerAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::transformer, transformerBox);
-    bypassAttachment      = std::make_unique<ButtonAttachment> (apvts, ParamIDs::bypass, bypassButton);
+    inputGainAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::inputGain, inputGainSlider);
+    outputGainAttachment   = std::make_unique<SliderAttachment> (apvts, ParamIDs::outputGain, outputGainSlider);
+    driveAttachment        = std::make_unique<SliderAttachment> (apvts, ParamIDs::drive, driveSlider);
+    harmonicsAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::harmonics, harmonicsSlider);
+    brightnessAttachment   = std::make_unique<SliderAttachment> (apvts, ParamIDs::brightness, brightnessSlider);
+    mixAttachment          = std::make_unique<SliderAttachment> (apvts, ParamIDs::mix, mixSlider);
+    biasDriveAttachment    = std::make_unique<SliderAttachment> (apvts, ParamIDs::biasDrive, biasDriveSlider);
 
-    // --- U-grade polish: toolbar (preset/undo/redo/A-B/scale), undo stack,
-    // always-on readout, shift fine drag, double-click reset, TC dimming ---
+    oversampleAttachment   = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::oversample, oversampleBox);
+    circuitModelAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::circuitModel, circuitModelBox);
+    topologyAttachment     = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::topology, topologyBox);
+    timeConstantAttachment = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::timeConstant, timeConstantBox);
+    linkModeAttachment     = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::linkMode, linkModeBox);
+    transformerAttachment  = std::make_unique<ComboBoxAttachment> (apvts, ParamIDs::transformer, transformerBox);
+    bypassAttachment       = std::make_unique<ButtonAttachment> (apvts, ParamIDs::bypass, bypassButton);
+
+    // Explicit unit-aware value formatting on every knob so label, unit, and
+    // value are all readable at rest and editable by typing.
+    auto setUnitFormat = [] (juce::Slider& s, const juce::String& suffix, int decimals,
+                             double minVal, double maxVal, bool showPlus = false)
+    {
+        s.textFromValueFunction = [suffix, decimals, showPlus] (double v)
+        {
+            const juce::String sign = (showPlus && v > 0.05) ? "+" : "";
+            return sign + juce::String (v, decimals) + suffix;
+        };
+        s.valueFromTextFunction = [minVal, maxVal] (const juce::String& t)
+        {
+            return juce::jlimit (minVal, maxVal, t.getDoubleValue());
+        };
+        s.updateText();
+    };
+    auto setPercentFormat = [] (juce::Slider& s)
+    {
+        s.textFromValueFunction = [] (double v)
+        {
+            return juce::String (juce::roundToInt (v * 100.0)) + "%";
+        };
+        s.valueFromTextFunction = [] (const juce::String& t)
+        {
+            return juce::jlimit (0.0, 1.0, t.getDoubleValue() / 100.0);
+        };
+        s.updateText();
+    };
+
+    setUnitFormat (thresholdSlider, " dB", 1, -60.0, 0.0);
+    setUnitFormat (ratioSlider, ":1", 1, 1.0, 20.0);
+    setUnitFormat (attackSlider, " ms", 1, 0.1, 100.0);
+    setUnitFormat (releaseSlider, " ms", 0, 10.0, 1000.0);
+    setUnitFormat (kneeSlider, " dB", 1, 0.0, 24.0);
+    setUnitFormat (inputGainSlider, " dB", 1, -24.0, 24.0, true);
+    setUnitFormat (driveSlider, " dB", 1, 0.0, 24.0);
+    setUnitFormat (outputGainSlider, " dB", 1, -24.0, 24.0, true);
+    setUnitFormat (lookAheadSlider, " ms", 1, 0.0, 20.0);
+    setUnitFormat (sidechainHPFSlider, " Hz", 0, 20.0, 500.0);
+    setPercentFormat (mixSlider);
+    setPercentFormat (harmonicsSlider);
+    setPercentFormat (brightnessSlider);
+    setPercentFormat (biasDriveSlider);
+
+    // Toolbar controls (warm panel palette, >= 36px height).
+    presetPrevButton.setTooltip ("Previous factory preset");
+    presetNextButton.setTooltip ("Next factory preset");
+    undoButton.setTooltip ("Undo last parameter change");
+    redoButton.setTooltip ("Redo parameter change");
+    abButton.setTooltip ("Compare A/B parameter states");
 
     presetPrevButton.onClick = [this]
     {
@@ -458,9 +435,10 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
             processorRef.setCurrentProgram (next);
     };
 
+    presetNameLabel.setText (processorRef.getProgramName (getDisplayedProgram()), juce::dontSendNotification);
     presetNameLabel.setJustificationType (juce::Justification::centred);
     presetNameLabel.setColour (juce::Label::textColourId, creamText);
-    presetNameLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    presetNameLabel.setFont (juce::FontOptions (fontSection, juce::Font::bold));
 
     undoButton.onClick = [this]
     {
@@ -484,7 +462,6 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
     abButton.setClickingTogglesState (true);
     abButton.onClick = [this]
     {
-        programmaticChange = true;
         auto current = processorRef.apvts.copyState();
         if (activeAB == 0)
         {
@@ -504,7 +481,9 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
     };
 
     sizeBox.addItemList ({ "90%", "100%", "110%", "125%" }, 1);
-    sizeBox.setSelectedId (1, juce::dontSendNotification);
+    sizeBox.setSelectedId (2, juce::dontSendNotification); // matches initial 1180x820 (100%)
+    sizeBox.setWantsKeyboardFocus (true);
+    sizeBox.setTooltip ("Window scale");
     sizeBox.onChange = [this]
     {
         static const std::array<juce::Point<int>, 4> sizes {{
@@ -513,24 +492,22 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
         const int index = juce::jlimit (0, 3, sizeBox.getSelectedItemIndex());
         setSize (sizes[static_cast<size_t> (index)].x, sizes[static_cast<size_t> (index)].y);
     };
-    sizeLabel.setText ("Scale", juce::dontSendNotification);
+    sizeLabel.setText ("SCALE", juce::dontSendNotification);
     sizeLabel.setJustificationType (juce::Justification::centredRight);
     sizeLabel.setColour (juce::Label::textColourId, dimText);
-    sizeLabel.setFont (juce::FontOptions (9.0f));
+    sizeLabel.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
 
     for (auto* b : { &presetPrevButton, &presetNextButton, &undoButton, &redoButton, &abButton })
     {
-        b->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2a363d));
-        b->setColour (juce::TextButton::textColourOffId, creamText);
+        b->setWantsKeyboardFocus (true);
         addAndMakeVisible (*b);
     }
-    abButton.setColour (juce::TextButton::textColourOnId, juce::Colour (0xffd8b26a));
+    undoButton.setEnabled (false);
+    redoButton.setEnabled (false);
     addAndMakeVisible (presetNameLabel);
     addAndMakeVisible (sizeBox);
     addAndMakeVisible (sizeLabel);
 
-    // Gesture undo: snapshot state before any parameter control is touched;
-    // commit at gesture end or when a non-gesture change settles.
     lastCommittedState = processorRef.apvts.copyState();
     juce::Component* undoSources[] = {
         &thresholdSlider, &ratioSlider, &attackSlider, &releaseSlider, &kneeSlider,
@@ -544,14 +521,23 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
     for (auto* parameter : processorRef.getParameters())
         if (auto* withID = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
             processorRef.apvts.addParameterListener (withID->paramID, this);
-    bypassButton.onClick = [this] { commitGestureTransaction(); };
+
+    bypassButton.onClick = [this]
+    {
+        commitGestureTransaction();
+        repaint();
+    };
     timeConstantBox.onChange = [this]
     {
         commitGestureTransaction();
         updateTimeConstantDimming();
     };
+    topologyBox.onChange = [this]
+    {
+        commitGestureTransaction();
+        updateLookAheadDimming();
+    };
 
-    // Double-click restores each knob to its parameter default.
     auto addDoubleClickReset = [this] (juce::Slider& slider, const juce::String& paramID)
     {
         if (auto* parameter = processorRef.apvts.getParameter (paramID))
@@ -572,9 +558,6 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
     addDoubleClickReset (mixSlider, ParamIDs::mix);
     addDoubleClickReset (biasDriveSlider, ParamIDs::biasDrive);
 
-    // Hardware sweep: this class of knob runs about 300 degrees with the gap at
-    // the bottom, so the printed scale and the pointer share that arc instead
-    // of the JUCE default full revolution.
     for (auto* slider : { &thresholdSlider, &ratioSlider, &attackSlider, &releaseSlider,
                           &kneeSlider, &lookAheadSlider, &sidechainHPFSlider, &inputGainSlider,
                           &outputGainSlider, &driveSlider, &harmonicsSlider, &brightnessSlider,
@@ -583,7 +566,6 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
 
     updateTimeConstantDimming();
     updateLookAheadDimming();
-    topologyBox.onChange = [this] { updateLookAheadDimming(); };
     updateMeterMode();
     startTimerHz (15);
 
@@ -599,13 +581,12 @@ TubeCompAudioProcessorEditor::TubeCompAudioProcessorEditor (TubeCompAudioProcess
     readoutComboMap = {
         { &oversampleBox, "Oversampling" }, { &circuitModelBox, "Circuit Model" },
         { &topologyBox, "Detector Mode" }, { &timeConstantBox, "Time Constant" },
-        { &linkModeBox, "Link" }
+        { &linkModeBox, "Link" }, { &transformerBox, "Output Iron" },
+        { &meterModeBox, "Meter Mode" }
     };
 
     setResizable (true, true);
-    // The proportional layout needs this minimum canvas to preserve readable
-    // two-line labels and hardware-sized rotary controls.
-    setResizeLimits (980, 800, 1600, 1120);
+    setResizeLimits (980, 738, 1600, 1120);
     setSize (1180, 820);
 }
 
@@ -629,7 +610,6 @@ void TubeCompAudioProcessorEditor::applyRestoredState (const juce::ValueTree& st
         return;
     programmaticChange = true;
     processorRef.apvts.replaceState (state);
-    // matchProgramAndReadouts runs on the timer.
 }
 
 void TubeCompAudioProcessorEditor::updateTimeConstantDimming()
@@ -637,18 +617,16 @@ void TubeCompAudioProcessorEditor::updateTimeConstantDimming()
     const bool customTiming = timeConstantBox.getSelectedItemIndex() == 0;
     attackSlider.setEnabled (customTiming);
     releaseSlider.setEnabled (customTiming);
-    const auto alpha = customTiming ? 1.0f : 0.35f;
+    const auto alpha = customTiming ? 1.0f : 0.38f;
     attackLabel.setAlpha (alpha);
     releaseLabel.setAlpha (alpha);
 }
 
 void TubeCompAudioProcessorEditor::updateLookAheadDimming()
 {
-    // A feedback detector reads the compressed output and cannot look ahead;
-    // the processor ignores Look-Ahead (and its latency) in that mode.
     const bool feedForward = topologyBox.getSelectedItemIndex() == 0;
     lookAheadSlider.setEnabled (feedForward);
-    lookAheadLabel.setAlpha (feedForward ? 1.0f : 0.35f);
+    lookAheadLabel.setAlpha (feedForward ? 1.0f : 0.38f);
 }
 
 void TubeCompAudioProcessorEditor::updateMeterMode()
@@ -658,16 +636,10 @@ void TubeCompAudioProcessorEditor::updateMeterMode()
     {
         leftMeter.setMeterLabel ("L IN");
         rightMeter.setMeterLabel ("R IN");
-        gainReductionMeter.setMeterLabel ("IN SUM");
         leftMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
         rightMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
-        gainReductionMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
         leftMeter.setLevelProvider ([this] { return processorRef.getInputLevelDb (0); });
         rightMeter.setLevelProvider ([this] { return processorRef.getInputLevelDb (1); });
-        gainReductionMeter.setLevelProvider ([this]
-        {
-            return juce::jmax (processorRef.getInputLevelDb (0), processorRef.getInputLevelDb (1));
-        });
         return;
     }
 
@@ -675,28 +647,19 @@ void TubeCompAudioProcessorEditor::updateMeterMode()
     {
         leftMeter.setMeterLabel ("L OUT");
         rightMeter.setMeterLabel ("R OUT");
-        gainReductionMeter.setMeterLabel ("OUT SUM");
         leftMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
         rightMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
-        gainReductionMeter.setDisplayMode (VUMeterComponent::DisplayMode::level);
         leftMeter.setLevelProvider ([this] { return processorRef.getOutputLevelDb (0); });
         rightMeter.setLevelProvider ([this] { return processorRef.getOutputLevelDb (1); });
-        gainReductionMeter.setLevelProvider ([this]
-        {
-            return juce::jmax (processorRef.getOutputLevelDb (0), processorRef.getOutputLevelDb (1));
-        });
         return;
     }
 
     leftMeter.setMeterLabel ("GR L");
     rightMeter.setMeterLabel ("GR R");
-    gainReductionMeter.setMeterLabel ("GR MAX");
     leftMeter.setDisplayMode (VUMeterComponent::DisplayMode::gainReduction);
     rightMeter.setDisplayMode (VUMeterComponent::DisplayMode::gainReduction);
-    gainReductionMeter.setDisplayMode (VUMeterComponent::DisplayMode::gainReduction);
     leftMeter.setLevelProvider ([this] { return processorRef.getChannelGainReductionDb (0); });
     rightMeter.setLevelProvider ([this] { return processorRef.getChannelGainReductionDb (1); });
-    gainReductionMeter.setLevelProvider ([this] { return processorRef.getGainReductionDb(); });
 }
 
 void TubeCompAudioProcessorEditor::updateReadout (juce::Component* source)
@@ -710,7 +673,7 @@ void TubeCompAudioProcessorEditor::updateReadout (juce::Component* source)
     if (auto* slider = dynamic_cast<juce::Slider*> (source))
     {
         const auto entry = std::find_if (readoutMap.begin(), readoutMap.end(),
-                                         [slider] (const std::pair<juce::Slider*, juce::String>& e) { return e.first == slider; });
+                                         [slider] (const auto& e) { return e.first == slider; });
         if (entry != readoutMap.end())
             show (entry->second, slider->getTextFromValue (slider->getValue()));
         return;
@@ -718,7 +681,7 @@ void TubeCompAudioProcessorEditor::updateReadout (juce::Component* source)
     if (auto* combo = dynamic_cast<juce::ComboBox*> (source))
     {
         const auto entry = std::find_if (readoutComboMap.begin(), readoutComboMap.end(),
-                                         [combo] (const std::pair<juce::ComboBox*, juce::String>& e) { return e.first == combo; });
+                                         [combo] (const auto& e) { return e.first == combo; });
         if (entry != readoutComboMap.end())
             show (entry->second, combo->getText());
         return;
@@ -727,13 +690,8 @@ void TubeCompAudioProcessorEditor::updateReadout (juce::Component* source)
 
 void TubeCompAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 {
-    if (auto* c = e.eventComponent != nullptr ? e.eventComponent : e.originalComponent)
+    if (e.eventComponent != nullptr || e.originalComponent != nullptr)
     {
-        juce::ignoreUnused (c);
-        // A click on any parameter control starts a gesture: keep the state
-        // that existed before the control got to modify it. If the user
-        // releases without changing anything, commitGestureTransaction()
-        // discards the snapshot.
         gesturePreState = processorRef.apvts.copyState();
         gestureTracked = true;
     }
@@ -741,8 +699,6 @@ void TubeCompAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 
 void TubeCompAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 {
-    // ComboBox applies the value on item selection (popup), sliders on
-    // release or continuously. Defer one tick so the attachment lands first.
     triggerAsyncUpdate();
 }
 
@@ -764,8 +720,10 @@ void TubeCompAudioProcessorEditor::parameterChanged (const juce::String&, float)
 
 void TubeCompAudioProcessorEditor::handleAsyncUpdate()
 {
+    updateTimeConstantDimming();
     updateLookAheadDimming();
     commitGestureTransaction();
+    repaint();
 }
 
 void TubeCompAudioProcessorEditor::commitGestureTransaction()
@@ -775,10 +733,9 @@ void TubeCompAudioProcessorEditor::commitGestureTransaction()
     if (! lastCommittedState.isValid())
         lastCommittedState = current;
 
-    const bool changed = ! current.isEquivalentTo (lastCommittedState);
-
-    if (! changed)
+    if (current.isEquivalentTo (lastCommittedState))
     {
+        programmaticChange = false;
         gesturePreState = juce::ValueTree();
         gestureTracked = false;
         return;
@@ -786,8 +743,6 @@ void TubeCompAudioProcessorEditor::commitGestureTransaction()
 
     if (programmaticChange)
     {
-        // Undo/redo/A-B/preset/programmatic restores move the baseline only;
-        // they must not record themselves as undo transactions.
         programmaticChange = false;
         lastCommittedState = current;
         gesturePreState = juce::ValueTree();
@@ -816,8 +771,6 @@ void TubeCompAudioProcessorEditor::commitGestureTransaction()
 
 void TubeCompAudioProcessorEditor::timerCallback()
 {
-    // The first resize happens before the editor has a peer, so the cache is
-    // built at 1x and rebuilt here once the real display scale is known.
     const float wantedScale = getPeer() != nullptr
         ? juce::jlimit (1.0f, 3.0f, static_cast<float> (getPeer()->getPlatformScaleFactor()))
         : 1.0f;
@@ -840,159 +793,193 @@ void TubeCompAudioProcessorEditor::paint (juce::Graphics& g)
     else
         paintPanel (g);
 
-    // Hover/turn readout shares the footer line: it replaces the product tag
-    // while a control is under the pointer, so the name plate stays readable.
     const auto layout = makeEditorLayout (getLocalBounds());
-    const auto& footer = layout.footer;
-    g.setFont (juce::FontOptions (readoutText.isNotEmpty() ? 10.0f : 9.0f, juce::Font::bold));
-    g.setColour (readoutText.isNotEmpty() ? accentGold : dimText.withAlpha (0.72f));
-    g.drawFittedText (readoutText.isNotEmpty()
-                          ? readoutText
-                          : juce::String ("VARIABLE-MU  /  DUAL-MONO  /  CLASS-A TUBE COMPRESSOR"),
-                      footer, juce::Justification::centred, 1);
+    const bool bypassed = bypassButton.getToggleState();
+
+    // Live pilot status jewel (left of DYNAMICS title) & bypass badge.
+    {
+        auto statusArea = layout.heroStrip.withHeight (20);
+        const float ledR = 4.0f;
+        const auto ledPos = juce::Point<float> (static_cast<float> (statusArea.getX() + 6),
+                                                static_cast<float> (statusArea.getCentreY()));
+        const auto lampCol = bypassed ? semanticAlert : accentBrass;
+        g.setColour (lampCol.withAlpha (0.28f));
+        g.fillEllipse (ledPos.x - ledR * 2.0f, ledPos.y - ledR * 2.0f, ledR * 4.0f, ledR * 4.0f);
+        g.setColour (lampCol);
+        g.fillEllipse (ledPos.x - ledR, ledPos.y - ledR, ledR * 2.0f, ledR * 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.60f));
+        g.fillEllipse (ledPos.x - ledR * 0.45f, ledPos.y - ledR * 0.55f, ledR * 0.6f, ledR * 0.5f);
+
+        if (bypassed)
+        {
+            auto badge = juce::Rectangle<float> (static_cast<float> (statusArea.getX() + 188),
+                                                 static_cast<float> (statusArea.getY() + 1),
+                                                 78.0f, 18.0f);
+            g.setColour (semanticAlert.withAlpha (0.92f));
+            g.fillRoundedRectangle (badge, radiusSmall);
+            g.setColour (creamText);
+            g.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+            g.drawText ("BYPASSED", badge, juce::Justification::centred);
+        }
+    }
+
+    // Live hover readout (or model spec at rest) on the right side of the cream nameplate.
+    {
+        auto plate = layout.namePlate.toFloat().reduced (static_cast<float> (space16), 0.0f);
+        auto rightSlot = plate.removeFromRight (plate.getWidth() * 0.34f);
+        g.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+        if (readoutText.isNotEmpty())
+        {
+            auto pill = rightSlot.withSizeKeepingCentre (juce::jmin (rightSlot.getWidth(), 220.0f), 24.0f);
+            g.setColour (plateInk);
+            g.fillRoundedRectangle (pill, radiusSmall);
+            g.setColour (accentBrass);
+            g.drawFittedText (readoutText, pill.reduced (8.0f, 0.0f).toNearestInt(),
+                              juce::Justification::centred, 1);
+        }
+        else
+        {
+            g.setColour (plateSubInk);
+            g.drawFittedText ("CLASS-A 12AX7  /  DUAL-MONO", rightSlot.toNearestInt(),
+                              juce::Justification::centredRight, 1);
+        }
+    }
 }
 
 void TubeCompAudioProcessorEditor::paintPanel (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
-    const auto layout = makeEditorLayout (getLocalBounds());
-
     if (bounds.isEmpty())
         return;
 
-    // Chassis surround, then the graphite bakelite faceplate inset inside it.
-    g.setColour (plateShadow);
-    g.fillAll();
-    juce::ColourGradient panelGrad (panelTop, bounds.getX(), bounds.getY(),
-                                     panelBottom, bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill (panelGrad);
-    auto face = layout.face.toFloat().expanded (8.0f);
-    g.fillRoundedRectangle (face, 10.0f);
+    const auto layout = makeEditorLayout (getLocalBounds());
 
-    // Anodised grain: faint diagonal sheen plus a darker vignette at the
-    // edges, which is what makes a flat painted plate read as metal.
+    // Outer dark chassis surround.
+    g.setColour (chassisDark);
+    g.fillAll();
+
+    // Recessed preset display well in the toolbar so the preset name reads as
+    // a warm integrated hardware readout.
+    {
+        auto pBounds = presetNameLabel.getBounds().toFloat();
+        if (! pBounds.isEmpty())
+        {
+            g.setColour (recessBottom);
+            g.fillRoundedRectangle (pBounds, radiusSmall);
+            g.setColour (controlBorder.withAlpha (0.75f));
+            g.drawRoundedRectangle (pBounds.reduced (0.5f), radiusSmall, 1.0f);
+        }
+    }
+
+    // Main graphite-enamel faceplate.
+    auto face = layout.face.toFloat();
+    juce::ColourGradient panelGrad (panelTop, face.getX(), face.getY(),
+                                    panelBottom, face.getX(), face.getBottom(), false);
+    g.setGradientFill (panelGrad);
+    g.fillRoundedRectangle (face, radiusLarge);
+
     g.saveState();
     g.reduceClipRegion (face.toNearestInt());
 
-    // Recessed lower section. On the original the utility band below the two
-    // channel strips is a separate, inset plate: it sits lower than the channel
-    // field and catches less light. A shallow inset drawn as a lit top-left
-    // edge and a dark bottom-right edge is what produces that step, and it is
-    // the strongest depth cue on the whole faceplate after the knobs.
+    // Subtle framed Hero Dynamics Bay (VU + Threshold + Ratio) with consistent
+    // top-left light bevel so the primary controls immediately stand out.
     {
-        const auto recess = layout.utilityStrip.toFloat().reduced (3.0f, 0.0f);
-        // Shadow the recess casts upward onto the channel field above it. This
-        // is the cue that sells the step, so it is drawn as a short gradient
-        // falloff rather than a flat band, which read as a black bar.
-        for (int i = 0; i < 7; ++i)
-        {
-            const float t = static_cast<float> (i) / 6.0f;
-            g.setColour (juce::Colours::black.withAlpha (0.34f * (1.0f - t) * (1.0f - t)));
-            g.fillRect (recess.getX(), recess.getY() - 7.0f + static_cast<float> (i),
-                        recess.getWidth(), 1.0f);
-        }
+        auto heroBox = layout.heroGroupFrame.toFloat();
+        juce::ColourGradient heroGrad (heroBayTop, heroBox.getX(), heroBox.getY(),
+                                       heroBayBottom, heroBox.getX(), heroBox.getBottom(), false);
+        g.setGradientFill (heroGrad);
+        g.fillRoundedRectangle (heroBox, radiusMedium);
 
-        // The step only reads if the recess is genuinely darker than the field
-        // around it. A near-identical value is invisible no matter how strong
-        // the lip is, so the band is dropped well clear of the panel tone.
-        juce::ColourGradient recessGrad (panelBottom.darker (0.30f), recess.getX(), recess.getY(),
-                                         panelBottom.darker (0.52f), recess.getX(), recess.getBottom(),
-                                         false);
-        g.setGradientFill (recessGrad);
-        g.fillRect (recess);
-
-        // Lip and side walls. A straight top edge across the full width reads
-        // as a painted band; it needs the vertical returns at each end to read
-        // as a well sunk into the panel.
-        g.setColour (juce::Colours::black.withAlpha (0.88f));
-        g.drawLine (recess.getX(), recess.getY(), recess.getRight(), recess.getY(), 2.0f);
-        g.drawLine (recess.getX(), recess.getY(), recess.getX(), recess.getBottom(), 1.4f);
-        g.drawLine (recess.getRight() - 1.0f, recess.getY(), recess.getRight() - 1.0f,
-                    recess.getBottom(), 1.4f);
-
-        // Catch-light on the wall the light actually reaches: the left wall's
-        // inner face, and the floor immediately below the lip.
-        g.setColour (juce::Colours::white.withAlpha (0.20f));
-        g.drawLine (recess.getX() + 1.0f, recess.getY() + 2.0f, recess.getX() + 1.0f,
-                    recess.getBottom(), 1.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.14f));
-        g.drawLine (recess.getX(), recess.getY() + 2.0f, recess.getRight(),
-                    recess.getY() + 2.0f, 1.0f);
+        // Top-left subtle catch-light + dark bottom-right edge.
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.drawRoundedRectangle (heroBox.reduced (0.5f), radiusMedium, 1.0f);
+        g.setColour (accentBrass.withAlpha (0.24f));
+        g.drawLine (heroBox.getX() + radiusMedium, heroBox.getY() + 1.0f,
+                    heroBox.getRight() - radiusMedium, heroBox.getY() + 1.0f, 1.2f);
+        g.setColour (juce::Colours::black.withAlpha (0.65f));
+        g.drawRoundedRectangle (heroBox.expanded (0.5f), radiusMedium, 1.2f);
     }
 
-    // Paint tooth: a slow cloud of aged enamel plus full-resolution grain.
-    // Both tiles are generated once; tiling keeps the repeat invisible at a
-    // few percent alpha, which is all a matte panel needs.
+    // Recessed lower Utility & Mode bay (sunk plate with upper lip shadow).
+    {
+        auto recess = layout.utilityStrip.toFloat();
+        juce::ColourGradient recessGrad (recessTop, recess.getX(), recess.getY(),
+                                         recessBottom, recess.getX(), recess.getBottom(), false);
+        g.setGradientFill (recessGrad);
+        g.fillRoundedRectangle (recess, radiusMedium);
+
+        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        g.drawRoundedRectangle (recess, radiusMedium, 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.09f));
+        g.drawLine (recess.getX() + radiusMedium, recess.getBottom() - 1.0f,
+                    recess.getRight() - radiusMedium, recess.getBottom() - 1.0f, 1.0f);
+
+        // Vertical divider between Utility Knobs and 4x2 Mode Matrix.
+        const float divX = static_cast<float> (layout.utilityKnobArea.getRight() + space8);
+        g.setColour (controlBorder.withAlpha (0.45f));
+        g.drawLine (divX, recess.getY() + static_cast<float> (space12),
+                    divX, recess.getBottom() - static_cast<float> (space12), 1.0f);
+    }
+
+    // Paint tooth (cloud + fine matte enamel grain) and soft upper-left lamp sheen.
     g.setTiledImageFill (panelCloudTile(), 0, 0, 1.0f);
     g.fillRect (face);
     g.setTiledImageFill (panelGrainTile(), 0, 0, 1.0f);
     g.fillRect (face);
 
-    // Lamp sheen: one broad, very soft pool of light from the upper left. It
-    // is what tells the eye the panel is painted metal rather than a gradient.
     {
-        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.050f),
-                                    face.getX() + face.getWidth() * 0.16f, face.getY(),
+        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.045f),
+                                    face.getX() + face.getWidth() * 0.14f, face.getY(),
                                     juce::Colours::transparentWhite,
                                     face.getRight(), face.getBottom(), true);
         g.setGradientFill (sheen);
         g.fillRect (face);
     }
-    // Corner falloff only. A radial gradient large enough to reach the corners
-    // leaves a visible seam along each axis, so the darkening is applied as
-    // four edge bands instead.
-    const float vignetteInset = 26.0f;
-    g.setColour (juce::Colours::black.withAlpha (0.16f));
-    g.fillRect (face.getX(), face.getY(), face.getWidth(), vignetteInset);
-    g.fillRect (face.getX(), face.getBottom() - vignetteInset, face.getWidth(), vignetteInset);
-    g.fillRect (face.getX(), face.getY(), vignetteInset, face.getHeight());
-    g.fillRect (face.getRight() - vignetteInset, face.getY(), vignetteInset, face.getHeight());
+
     g.restoreState();
 
-    // Bevel around the faceplate edge.
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawRoundedRectangle (face, 10.0f, 2.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.10f));
-    g.drawRoundedRectangle (face.reduced (2.0f), 8.0f, 1.0f);
+    // Faceplate outer bevel (lit top-left, shaded bottom-right).
+    g.setColour (juce::Colours::black.withAlpha (0.65f));
+    g.drawRoundedRectangle (face, radiusLarge, 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.11f));
+    g.drawRoundedRectangle (face.reduced (1.5f), radiusLarge - 1.0f, 1.0f);
 
-    // Corner screws on the chassis, as on the original rack panel.
-    drawScrew (g, { 12.0f, 11.0f });
-    drawScrew (g, { bounds.getWidth() - 12.0f, 11.0f });
-    drawScrew (g, { 12.0f, bounds.getHeight() - 11.0f });
-    drawScrew (g, { bounds.getWidth() - 12.0f, bounds.getHeight() - 11.0f });
+    // Corner chassis screws.
+    drawScrew (g, { 10.0f, 10.0f });
+    drawScrew (g, { bounds.getWidth() - 10.0f, 10.0f });
+    drawScrew (g, { 10.0f, bounds.getHeight() - 10.0f });
+    drawScrew (g, { bounds.getWidth() - 10.0f, bounds.getHeight() - 10.0f });
 
-    // Engraved channel captions. The 670 labels each half of the faceplate
-    // with the channel it drives, so the dual-mono structure is explicit.
-    auto headerFor = [] (const juce::Rectangle<int>& strip)
+    // Engraved section headers for the two primary processing tiers.
+    drawSectionHeader (g, layout.heroStrip.withHeight (sectionHeaderHeight),
+                       "DYNAMICS  /  VARI-MU", "HERO COMPRESSION  &  ENVELOPE", true, 18);
+    drawSectionHeader (g, layout.tubeStrip.withHeight (sectionHeaderHeight),
+                       "TUBE STAGE  /  12AX7", "STEREO METERING  &  HARMONIC COLOR", false);
+
+    // Cream bottom nameplate carrying the EON product identity.
     {
-        return strip.reduced (14, 0).removeFromTop (channelHeaderHeight);
-    };
-    drawStripHeader (g, headerFor (layout.upperStrip), "LEFT CHANNEL", "VARI-MU  /  12AX7");
-    drawStripHeader (g, headerFor (layout.lowerStrip), "RIGHT CHANNEL", "VARI-MU  /  12AX7");
+        auto plate = layout.namePlate.toFloat();
+        g.setColour (juce::Colours::black.withAlpha (0.50f));
+        g.fillRoundedRectangle (plate.translated (1.5f, 2.0f), radiusSmall);
+        juce::ColourGradient plateGrad (plateCream, plate.getX(), plate.getY(),
+                                        plateCream.darker (0.14f), plate.getX(), plate.getBottom(), false);
+        g.setGradientFill (plateGrad);
+        g.fillRoundedRectangle (plate, radiusSmall);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawRoundedRectangle (plate, radiusSmall, 1.0f);
 
-    // Cream bottom name plate. The original carries a long engraved warning
-    // strip here; this carries the product identity and the live readout
-    // instead, which keeps the same visual weight without copying the text.
-    auto plate = layout.namePlate.toFloat();
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.fillRoundedRectangle (plate.translated (1.5f, 2.5f), 4.0f);
-    juce::ColourGradient plateGrad (plateCream, plate.getX(), plate.getY(),
-                                    plateCream.darker (0.16f), plate.getX(), plate.getBottom(), false);
-    g.setGradientFill (plateGrad);
-    g.fillRoundedRectangle (plate, 3.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.drawRoundedRectangle (plate, 3.0f, 1.0f);
+        auto plateText = plate.reduced (static_cast<float> (space16), 0.0f);
+        g.setColour (plateInk);
+        g.setFont (juce::FontOptions (fontTitle, juce::Font::italic | juce::Font::bold));
+        g.drawText ("EON-Vari mu DSP", plateText.removeFromLeft (plateText.getWidth() * 0.36f),
+                    juce::Justification::centredLeft);
 
-    g.setColour (juce::Colour (0xff2b2320));
-    g.setFont (juce::FontOptions (19.0f, juce::Font::italic | juce::Font::bold));
-    auto plateText = plate.reduced (14.0f, 0.0f);
-    g.drawText ("EON-Vari mu DSP", plateText.removeFromLeft (plateText.getWidth() * 0.46f),
-                juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (8.5f, juce::Font::plain));
-    g.setColour (juce::Colour (0xff4a3f39));
-    g.drawText ("VARIABLE-MU  /  MODEL EON-670", plateText.removeFromLeft (plateText.getWidth() * 0.54f),
-                juce::Justification::centred);
-
+        g.setColour (plateSubInk);
+        g.setFont (juce::FontOptions (fontCaption, juce::Font::bold));
+        g.drawText ("VARIABLE-MU  /  MODEL EON-670",
+                    plateText.removeFromLeft (plateText.getWidth() * 0.48f),
+                    juce::Justification::centred);
+    }
 }
 
 void TubeCompAudioProcessorEditor::rebuildPanelCache()
@@ -1017,131 +1004,154 @@ void TubeCompAudioProcessorEditor::resized()
 {
     const auto layout = makeEditorLayout (getLocalBounds());
 
-    // Toolbar: [presets] < Name > | UNDO REDO | A/B | Scale [combo]
-    auto toolbar = layout.toolbar.reduced (4, 0);
-    auto leftZone = toolbar.removeFromLeft (300);
-    presetPrevButton.setBounds (leftZone.removeFromLeft (26).reduced (0, 3));
-    presetNextButton.setBounds (leftZone.removeFromLeft (26).reduced (0, 3));
-    presetNameLabel.setBounds (leftZone);
-
-    auto rightZone = toolbar.removeFromRight (150);
-    sizeLabel.setBounds (rightZone.removeFromLeft (44));
-    sizeBox.setBounds (rightZone.reduced (2, 3));
-
-    toolbar.removeFromLeft (8);
-    toolbar.removeFromRight (8);
-    undoButton.setBounds (toolbar.removeFromLeft (58).reduced (2, 3));
-    toolbar.removeFromLeft (4);
-    redoButton.setBounds (toolbar.removeFromLeft (58).reduced (2, 3));
-    toolbar.removeFromLeft (4);
-    abButton.setBounds (toolbar.removeFromLeft (44).reduced (2, 3));
-
-    // Upper row: variable-mu gain reduction. The threshold dial leads the row
-    // as the large engraved ring the 670 is known for, then the remaining
-    // compression controls follow at hardware-knob scale.
-    placeChannelStrip (layout.upperStrip, leftMeter,
-                       { { &ratioSlider, &ratioLabel },
-                         { &attackSlider, &attackLabel },
-                         { &releaseSlider, &releaseLabel },
-                         { &kneeSlider, &kneeLabel } },
-                       &thresholdSlider, &thresholdLabel);
-
-    // Lower row: the tube stage that produces the compression curve.
-    placeChannelStrip (layout.lowerStrip, rightMeter,
-                       { { &inputGainSlider, &inputGainLabel },
-                         { &driveSlider, &driveLabel },
-                         { &biasDriveSlider, &biasDriveLabel },
-                         { &harmonicsSlider, &harmonicsLabel },
-                         { &brightnessSlider, &brightnessLabel } });
-
-    // Utility row: gain-reduction meter, the remaining small-signal trims, and
-    // the mode switches that sit below the two main control rows. The strip is
-    // shared with a fixed budget so every element keeps its minimum width at
-    // the smallest supported window instead of overrunning the faceplate.
-    auto utility = layout.utilityStrip.reduced (14, 6);
-    constexpr int utilityGap = 18;
-    const int utilityMeterWidth = juce::jlimit (128, 150,
-                                                juce::roundToInt (utility.getWidth() * 0.13f));
-    const int utilityMeterHeight = juce::jmin (utility.getHeight(),
-                                              juce::roundToInt (utilityMeterWidth * 0.80f));
-    gainReductionMeter.setBounds (utility.removeFromLeft (utilityMeterWidth)
-                                      .withSizeKeepingCentre (utilityMeterWidth, utilityMeterHeight));
-    utility.removeFromLeft (utilityGap);
-
-    // Remaining trims and mode switches split the leftover width evenly, so
-    // the row rescales cleanly between the window size limits.
-    struct UtilityCell
+    // 1. Toolbar (36 px tall controls, all >= 32px click target).
     {
-        juce::Label* label = nullptr;
-        juce::Component* control = nullptr;
-    };
-    const UtilityCell knobCells[] = {
-        { &mixLabel, &mixSlider },
-        { &outputGainLabel, &outputGainSlider },
-        { &lookAheadLabel, &lookAheadSlider },
-        { &sidechainHPFLabel, &sidechainHPFSlider }
-    };
-    const UtilityCell switchCells[] = {
-        { &oversampleLabel, &oversampleBox },
-        { &circuitModelLabel, &circuitModelBox },
-        { &topologyLabel, &topologyBox },
-        { &timeConstantLabel, &timeConstantBox },
-        { &linkModeLabel, &linkModeBox },
-        { &meterModeLabel, &meterModeBox },
-        { &transformerLabel, &transformerBox },
-        { nullptr, &bypassButton }
-    };
+        auto tb = layout.toolbar.reduced (0, space4);
+        presetPrevButton.setBounds (tb.removeFromLeft (36));
+        tb.removeFromLeft (space4);
+        presetNextButton.setBounds (tb.removeFromLeft (36));
+        tb.removeFromLeft (space8);
+        presetNameLabel.setBounds (tb.removeFromLeft (220));
+        tb.removeFromLeft (space16);
 
-    constexpr int cellGap = 16;
-    constexpr int switchGap = 12;
-    const int knobCount = static_cast<int> (std::size (knobCells));
-    const int switchCount = static_cast<int> (std::size (switchCells));
-    // The switch block is always a 4 x 2 rank so its legends never become a
-    // row of ellipses at the minimum width. The trims use the remaining span.
-    constexpr int switchColumns = 4;
-    constexpr int switchRows = 2;
-    constexpr int minSwitchBlockWidth = switchColumns * 96 + switchGap * (switchColumns - 1);
-    const int switchBlockWidth = juce::jmax (minSwitchBlockWidth,
-                                             juce::roundToInt (utility.getWidth() * 0.58f));
-    auto switchBlock = utility.removeFromRight (juce::jmin (utility.getWidth(), switchBlockWidth));
-    utility.removeFromRight (cellGap);
-    auto knobRow = utility;
-    const int trimKnobSize = juce::jlimit (54, 84,
-                                           juce::roundToInt (knobRow.getWidth() / knobCount * 0.72f));
-    placeKnobRow (knobRow, { { &mixSlider, &mixLabel },
-                             { &outputGainSlider, &outputGainLabel },
-                             { &lookAheadSlider, &lookAheadLabel },
-                             { &sidechainHPFSlider, &sidechainHPFLabel } },
-                  trimKnobSize);
+        undoButton.setBounds (tb.removeFromLeft (68));
+        tb.removeFromLeft (space4);
+        redoButton.setBounds (tb.removeFromLeft (68));
+        tb.removeFromLeft (space8);
+        abButton.setBounds (tb.removeFromLeft (56));
 
-    const int rowGap = 8;
-    const int rowHeight = (switchBlock.getHeight() - rowGap * (switchRows - 1)) / switchRows;
+        auto rightZone = tb.removeFromRight (144);
+        sizeBox.setBounds (rightZone.removeFromRight (88));
+        rightZone.removeFromRight (space8);
+        sizeLabel.setBounds (rightZone);
+    }
 
-    for (int row = 0; row < switchRows; ++row)
+    // 2. Hero Group (GR VU + Hero THRESHOLD + Hero RATIO).
     {
-        auto rowArea = switchBlock.removeFromTop (rowHeight);
-        const int first = row * switchColumns;
-        const int count = juce::jmin (switchColumns, switchCount - first);
-        const int usable = juce::jmax (0, rowArea.getWidth() - switchGap * (count - 1));
-        const int baseWidth = usable / juce::jmax (1, count);
-        const int extra = usable % juce::jmax (1, count);
+        auto heroInner = layout.heroGroupFrame.reduced (space16, space8);
+        const int heroMeterWidth = juce::jlimit (188, 320,
+                                                 juce::roundToInt (heroInner.getWidth() * 0.37f));
+        const int heroMeterHeight = juce::jmin (heroInner.getHeight() - space8,
+                                                juce::roundToInt (heroMeterWidth * 0.76f));
+        gainReductionMeter.setBounds (heroInner.removeFromLeft (heroMeterWidth)
+                                          .withSizeKeepingCentre (heroMeterWidth, heroMeterHeight));
+        heroInner.removeFromLeft (space16);
 
-        for (int column = 0; column < count; ++column)
+        const int heroDialSize = juce::jlimit (132, 232,
+                                               juce::jmin ((heroInner.getWidth() - space12) / 2,
+                                                           heroInner.getHeight() - legendLineHeight - valueLineHeight - labelGap * 2));
+        placeKnobRow (heroInner,
+                      { { &thresholdSlider, &thresholdLabel },
+                        { &ratioSlider, &ratioLabel } },
+                      heroDialSize, space12, fontLabel);
+    }
+
+    // 3. Secondary Envelope Sub-Group (Attack, Release, Knee — Standard Tier).
+    {
+        const int stdDialSize = juce::jlimit (88, 152,
+                                              juce::roundToInt (layout.envelopeGroupArea.getWidth() / 3.0f * 0.78f));
+        placeKnobRow (layout.envelopeGroupArea,
+                      { { &attackSlider, &attackLabel },
+                        { &releaseSlider, &releaseLabel },
+                        { &kneeSlider, &kneeLabel } },
+                      stdDialSize, space12, fontLabel);
+    }
+
+    // 4. Tier 2 — Tube Stage (Stereo L/R VU pair + 5 Standard Tier Knobs).
+    {
+        auto tubeBody = layout.tubeStrip;
+        tubeBody.removeFromTop (sectionHeaderHeight + space8);
+
+        const int pairWidth = juce::jlimit (276, 460,
+                                            juce::roundToInt (tubeBody.getWidth() * 0.31f));
+        auto meterPair = tubeBody.removeFromLeft (pairWidth);
+        const int eachMeterW = (meterPair.getWidth() - space8) / 2;
+        const int eachMeterH = juce::jmin (meterPair.getHeight() - space4,
+                                           juce::roundToInt (eachMeterW * 0.80f));
+        leftMeter.setBounds (meterPair.removeFromLeft (eachMeterW)
+                                 .withSizeKeepingCentre (eachMeterW, eachMeterH));
+        meterPair.removeFromLeft (space8);
+        rightMeter.setBounds (meterPair.withSizeKeepingCentre (eachMeterW, eachMeterH));
+
+        tubeBody.removeFromLeft (space16);
+
+        const int tubeDialSize = juce::jlimit (88, 144,
+                                               juce::jmin (tubeBody.getWidth() / 5 - space12,
+                                                           tubeBody.getHeight() - legendLineHeight - valueLineHeight - labelGap * 2));
+        placeKnobRow (tubeBody,
+                      { { &inputGainSlider, &inputGainLabel },
+                        { &driveSlider, &driveLabel },
+                        { &biasDriveSlider, &biasDriveLabel },
+                        { &harmonicsSlider, &harmonicsLabel },
+                        { &brightnessSlider, &brightnessLabel } },
+                      tubeDialSize, space12, fontLabel);
+    }
+
+    // 5. Tier 3 — Recessed Utility & Mode Bay.
+    {
+        const int utilDialSize = juce::jlimit (64, 96,
+                                               juce::roundToInt (layout.utilityKnobArea.getWidth() / 4.0f * 0.76f));
+        placeKnobRow (layout.utilityKnobArea,
+                      { { &mixSlider, &mixLabel },
+                        { &outputGainSlider, &outputGainLabel },
+                        { &lookAheadSlider, &lookAheadLabel },
+                        { &sidechainHPFSlider, &sidechainHPFLabel } },
+                      utilDialSize, space8, fontCaption);
+
+        struct SwitchCell
         {
-            const int cellWidth = baseWidth + (column < extra ? 1 : 0);
-            auto cellArea = rowArea.removeFromLeft (cellWidth);
-            const auto& cell = switchCells[static_cast<size_t> (first + column)];
-            if (cell.label != nullptr)
-                placeUtilityControl (cellArea, *cell.label, *cell.control);
-            else
-                cell.control->setBounds (cellArea.reduced (3, 2));
+            juce::Label* label = nullptr;
+            juce::Component* control = nullptr;
+        };
+        const SwitchCell switchCells[] = {
+            { &oversampleLabel, &oversampleBox },
+            { &circuitModelLabel, &circuitModelBox },
+            { &topologyLabel, &topologyBox },
+            { &timeConstantLabel, &timeConstantBox },
+            { &linkModeLabel, &linkModeBox },
+            { &meterModeLabel, &meterModeBox },
+            { &transformerLabel, &transformerBox },
+            { nullptr, &bypassButton }
+        };
 
-            if (column + 1 < count)
-                rowArea.removeFromLeft (switchGap);
+        auto switchArea = layout.utilitySwitchArea;
+        constexpr int cols = 4;
+        constexpr int rows = 2;
+        const int rowHeight = (switchArea.getHeight() - space12) / rows;
+
+        for (int r = 0; r < rows; ++r)
+        {
+            auto rowArea = switchArea.removeFromTop (rowHeight);
+            const int usable = juce::jmax (0, rowArea.getWidth() - space12 * (cols - 1));
+            const int baseW = usable / cols;
+            const int extra = usable % cols;
+
+            for (int c = 0; c < cols; ++c)
+            {
+                const int w = baseW + (c < extra ? 1 : 0);
+                auto cell = rowArea.removeFromLeft (w);
+                const auto& item = switchCells[static_cast<size_t> (r * cols + c)];
+                if (item.label != nullptr)
+                {
+                    placeUtilityControl (cell, *item.label, *item.control);
+                }
+                else
+                {
+                    // Align Bypass hardware switch bottom-aligned with the combo row.
+                    constexpr int switchHeight = 40;
+                    auto stack = cell.withSizeKeepingCentre (cell.getWidth(),
+                                                             juce::jmin (cell.getHeight(), legendLineHeight + labelGap + 36));
+                    stack.removeFromTop (legendLineHeight + labelGap - 4);
+                    item.control->setBounds (stack.withHeight (juce::jmin (stack.getHeight(), switchHeight)));
+                }
+
+                if (c + 1 < cols)
+                    rowArea.removeFromLeft (space12);
+            }
+
+            if (r + 1 < rows)
+                switchArea.removeFromTop (space12);
         }
-
-        if (row + 1 < switchRows)
-            switchBlock.removeFromTop (rowGap);
     }
 
     rebuildPanelCache();

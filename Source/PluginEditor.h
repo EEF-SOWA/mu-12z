@@ -20,8 +20,8 @@ public:
     ~TubeCompAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
-    /** Static faceplate: chassis, texture, legends, screws. Rendered once per
-        resize into an image so the 15 Hz repaint only costs the readout line. */
+    /** Static faceplate: chassis, texture, bays, legends, screws. Rendered once
+        per resize into an image so the 15 Hz repaint stays cheap. */
     void paintPanel (juce::Graphics&);
     void rebuildPanelCache();
     void resized() override;
@@ -46,9 +46,7 @@ private:
     TubeCompAudioProcessor& processorRef;
     TubeCompLookAndFeel lookAndFeel;
 
-    /** Rotary slider with shift-key fine drag. JUCE has no per-knob fine
-        mode for rotary drags, so holding shift rescales the drag distance
-        around the gesture start point. */
+    /** Rotary slider with shift-key fine drag. */
     class FineSlider : public juce::Slider
     {
     public:
@@ -79,8 +77,8 @@ private:
         bool gestureActive = false;
     };
 
-    VUMeterComponent leftMeter { "L" }, rightMeter { "R" };
-    VUMeterComponent gainReductionMeter { "GR" };
+    VUMeterComponent leftMeter { "L OUT" }, rightMeter { "R OUT" };
+    VUMeterComponent gainReductionMeter { "GAIN REDUCTION" };
     juce::ToggleButton bypassButton { "BYPASS" };
     juce::ComboBox meterModeBox;
     juce::Label meterModeLabel;
@@ -118,9 +116,6 @@ private:
         timeConstantAttachment, linkModeAttachment, transformerAttachment;
     std::unique_ptr<ButtonAttachment> bypassAttachment;
 
-    // Undo/redo + A/B compare operate on whole APVTS state snapshots taken at
-    // gesture boundaries. Host and programmatic changes only move the
-    // committed baseline; user gestures push undo transactions.
     juce::ValueTree gesturePreState, lastCommittedState;
     juce::ValueTree abSnapshotA, abSnapshotB;
     std::deque<juce::ValueTree> undoStack, redoStack;
@@ -129,8 +124,6 @@ private:
     bool programmaticChange = false;
     static constexpr int maxUndoDepth = 64;
 
-    // "Hover readout" line under the product title: shows the control under
-    // the pointer as "Name: value" without cluttering the faceplate.
     juce::String readoutText;
     std::vector<std::pair<juce::Slider*, juce::String>> readoutMap;
     std::vector<std::pair<juce::ComboBox*, juce::String>> readoutComboMap;

@@ -4,9 +4,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 /**
-    Analog-style VU meter: cream dial face, black needle pivoting from the
-    bottom, red "hot" zone at the top of the scale -- styled after the
-    dual-mono metering pair on Fairchild-class hardware compressors.
+    Analog-style VU meter: backlit cream dial face, black tapered needle with
+    damped moving-coil ballistics, peak-hold marker, clip/overload jewel LED,
+    and an engraved dark movement mask bar carrying the meter caption.
 */
 class VUMeterComponent : public juce::Component,
                          public juce::SettableTooltipClient,
@@ -25,7 +25,7 @@ public:
     explicit VUMeterComponent (juce::String meterLabel);
     ~VUMeterComponent() override;
 
-    /** Supplies the level in dBFS to display; polled at 60Hz. */
+    /** Supplies the level in dBFS (or GR in dB) to display; polled at 60Hz. */
     void setLevelProvider (std::function<float()> provider) { levelProvider = std::move (provider); }
     void setMeterLabel (juce::String newLabel) { label = std::move (newLabel); repaint(); }
     void setDisplayMode (DisplayMode newMode) noexcept;
@@ -47,6 +47,9 @@ private:
 
     float displayedValue01 = 0.0f; // smoothed, normalised 0..1
     float needleVelocity = 0.0f;   // spring state for the VU ballistics
+    float peakHold01 = 0.0f;       // peak-hold indicator along the arc
+    float peakHoldTimerSec = 0.0f; // hold duration before smooth decay
+    float clipLedAlpha = 0.0f;     // clip / heavy-GR jewel brightness
     double lastPhysicsTimeSeconds = 0.0;
     DisplayMode displayMode = DisplayMode::level;
 };
