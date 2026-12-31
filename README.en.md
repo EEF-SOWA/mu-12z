@@ -49,7 +49,7 @@ EON-Vari mu DSP, so existing sessions stay compatible. Delete the old
 ## Formats and requirements
 
 - macOS (Apple Silicon / Intel via CMake + Xcode Command Line Tools): AU
-  (`aufx / Eonc / EEFL`), VST3, and Standalone
+  (`aufx / Eonc / EONA`), VST3, and Standalone
 - Windows x64 (CMake + Visual Studio): VST3 and Standalone
 - Mono (`1-1`) and Stereo (`2-2`) buses
 - CMake 3.22+ and a C++20 compiler
@@ -127,8 +127,8 @@ Verified on the current Release build (`0.1.0`):
   calibration/ballistics).
 - **VST3 (`pluginval --strictness-level 10`)**: Passed.
 - **AU (`pluginval --strictness-level 10`)**: Passed.
-- **Apple Audio Unit validation (`auval -v aufx Eonc EEFL`)**: Passed on
-  the build before the rename; not yet re-run on the MU-12Z build.
+- **Apple Audio Unit validation (`auval -v aufx Eonc EONA`)**: Passed on
+  the MU-12Z build (2026-12-31, `EONA`).
 
 Interactive DAW host load and listening checks on this build remain unverified
 until tested in a live DAW session.

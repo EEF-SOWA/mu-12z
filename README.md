@@ -28,7 +28,7 @@ MU-12Z는 EON Audio에서 개발한 배리어블-뮤(variable-mu) 진공관 컴�
 
 ## 포맷 및 요구 사항
 
-- macOS (CMake + Xcode Command Line Tools 기반 Apple Silicon / Intel): AU (`aufx / Eonc / EEFL`), VST3, Standalone
+- macOS (CMake + Xcode Command Line Tools 기반 Apple Silicon / Intel): AU (`aufx / Eonc / EONA`), VST3, Standalone
 - Windows x64 (CMake + Visual Studio): VST3, Standalone
 - Mono (`1-1`) 및 Stereo (`2-2`) 버스
 - CMake 3.22+ 및 C++20 컴파일러
@@ -98,7 +98,7 @@ macOS ZIP 패키징 및 `~/Library/Audio/Plug-Ins` 설치 방법은 [Packaging/R
 - **오프라인 DSP 및 프로세서 테스트 스위트 (`ctest`)**: `15/15` 통과 (WDF 정상성, Koren 기울기, 3극관 극성 및 바이어스 커플링, 컴프레서 피드포워드/피드백 및 레이시오 정확도, 프로그램 타이밍, 드라이 딜레이 라인, 믹스 위상 정렬, 블록 크기 불변성, vari-mu thump, 호스트 바이패스, 레이턴시 보고, VU 캘리브레이션/발리스틱).
 - **VST3 (`pluginval --strictness-level 10`)**: 통과.
 - **AU (`pluginval --strictness-level 10`)**: 통과.
-- **Apple Audio Unit 검증 (`auval -v aufx Eonc EEFL`)**: 이름 변경 전 빌드에서 통과. MU-12Z 빌드로는 아직 다시 실행하지 않았습니다.
+- **Apple Audio Unit 검증 (`auval -v aufx Eonc EONA`)**: MU-12Z 빌드로 통과 (2026-12-31, `EONA`).
 
 이 빌드에 대한 실제 DAW 호스트 로드 및 청음 검증은 라이브 DAW 세션에서 테스트하기 전까지 미검증 상태입니다.
 

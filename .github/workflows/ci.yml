@@ -20,4 +20,4 @@ jobs:
       plugin_target: eonchild
       au_type: aufx
       au_subtype: Eonc
-      au_manufacturer: EEFL
+      au_manufacturer: EONA

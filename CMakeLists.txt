@@ -31,8 +31,8 @@ FetchContent_MakeAvailable(melatonin_inspector)
 juce_add_plugin(eonchild
     COMPANY_NAME "EON Audio"
     COMPANY_COPYRIGHT "Copyright (c) 2026 EON Audio"
-    BUNDLE_ID com.eeflabs.eonchild
-    PLUGIN_MANUFACTURER_CODE EEFL
+    BUNDLE_ID audio.eon.mu-12z
+    PLUGIN_MANUFACTURER_CODE EONA
     PLUGIN_CODE Eonc
     FORMATS AU VST3 Standalone
     PRODUCT_NAME "MU-12Z"
