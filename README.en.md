@@ -58,35 +58,42 @@ EON-Vari mu DSP, so existing sessions stay compatible. Delete the old
 
 | Section | Control | Function |
 | --- | --- | --- |
-| **Dynamics (Hero)** | THRESHOLD | Compression onset level (`-60.0` to `0.0 dB`) |
-| | RATIO | Compression slope (`1.0:1` to `20.0:1`) |
+| **Hero** | INPUT | Pre-compressor / tube input gain (`-24.0` to `+24.0 dB`) |
+| | THRESHOLD | Compression onset level (`-60.0` to `0.0 dB`) |
+| | GAIN REDUCTION | Large centre meter, always showing overall gain reduction; click it to reset the PEAK figure below |
+| | TIME CONSTANT | `C` (custom Attack/Release) or Fairchild presets `1`–`6`, on a 7-step rotary |
+| | OUTPUT | Final makeup trim (`-24.0` to `+24.0 dB`) |
+| **Compressor** | RATIO | Compression slope (`1.0:1` to `20.0:1`) |
 | | ATTACK | Envelope rise time (`0.1` to `100.0 ms`, active in Custom time constant) |
 | | RELEASE | Envelope recovery time (`10` to `1000 ms`, active in Custom time constant) |
 | | KNEE | Soft-knee width (`0.0` to `24.0 dB`) |
-| **Tube Stage** | INPUT | Pre-compressor / tube input gain (`-24.0` to `+24.0 dB`) |
-| | DRIVE | Tube stage grid drive (`0.0` to `24.0 dB`) |
-| | BIAS DRIVE | Cathode quiescent operating point (`0%` cold/odd to `100%` hot/even) |
+| **Tube Stage** | DRIVE | Tube stage grid drive (`0.0` to `24.0 dB`) |
+| | BIAS | Cathode quiescent operating point (`0%` cold/odd to `100%` hot/even) |
 | | HARMONICS | 2nd / 3rd harmonic balance (`0%` to `100%`) |
 | | BRIGHTNESS | Post-tube spectral tilt (`0%` to `100%`) |
-| **Utility Trims** | MIX | Latency-aligned dry/wet parallel blend (`0%` to `100%`) |
-| | OUTPUT | Final makeup trim (`-24.0` to `+24.0 dB`) |
-| | LOOK AHEAD | Predictive detector delay (`0.0` to `20.0 ms`, feedforward mode only) |
-| | S-CHAIN HPF | Detector sidechain high-pass cutoff (`20` to `500 Hz`) |
-| **Mode Switches** | O/SAMPLE | Linear-phase FIR oversampling factor (`1x`, `2x`, `4x`, `8x`) |
-| | CIRCUIT | `Tube (WDF)` triode model or `Fast` waveshaper |
-| | DETECTOR | `Feedback` (vari-mu) or `Feedforward` sidechain topology |
-| | TIME CONST | `Custom` attack/release or Fairchild presets `1`–`6` |
-| | LINK | `Left/Right`, `Linked`, or `Lat/Ver` (M/S) detector linking |
-| | METER MODE | Selects `Input`, `Output`, or `Gain Reduction` on the stereo L/R VU pair (the hero VU always monitors overall Gain Reduction) |
+| | MIX | Latency-aligned dry/wet parallel blend (`0%` to `100%`) |
+| **Bottom switches** | DETECTOR | `FEEDBACK` (vari-mu) or `FORWARD` (feedforward) sidechain topology |
+| | CIRCUIT | `TUBE` (WDF triode model) or `FAST` (waveshaper) |
 | | IRON | Output transformer stage (`Off` / `On`) |
-| | BYPASS | Latency-compensated hardware bypass |
-| **Toolbar** | `<` `>` / Preset | Steps through 7 built-in factory presets |
-| | UNDO / REDO / A/B | Gesture-level state undo/redo and A/B snapshot comparison |
+| | LINK | `L/R`, `LINKED`, or `L/V` (lateral/vertical, M/S) detector linking |
+| | O/SAMPLE | Linear-phase FIR oversampling factor (`1x`, `2x`, `4x`, `8x`) |
+| | METER | What the left/right VU pair shows (`IN`, `OUT`, `GR`) |
+| | BYPASS | Latency-compensated hardware bypass; the lamp is lit while the lever is at `IN` |
+| **Bottom trims** | S-CHAIN HPF | Detector sidechain high-pass cutoff (`20` to `500 Hz`) |
+| | LOOK AHEAD | Predictive detector delay (`0.0` to `20.0 ms`, feedforward mode only) |
+| **Toolbar** | `‹` `›` | Step through the 7 built-in factory presets |
+| | Preset name | Opens the preset menu: factory and user presets, Save As, Delete, open folder |
+| | UNDO / REDO | Gesture-level state undo/redo |
+| | A / B / COPY TO | Compares two settings. The lit button is the active slot; COPY TO copies it to the other |
 | | SCALE | Editor window scale (`90%`, `100%`, `110%`, `125%`) |
 
 Double-click any knob to reset to its default value, hold `Shift` while
 dragging for fine adjustment, or click any value readout to type an exact
-number.
+number. Click a switch to throw it; on a rotary switch, click the legend you want
+or drag.
+
+User presets are stored in `EON Audio/MU-12Z/Presets/*.xml` (under `~/Library`
+on macOS and `%APPDATA%` on Windows).
 
 ## Build and test
 
@@ -102,6 +109,7 @@ cmake --build build-release --target \
   eonchild_DryDelayLineTest eonchild_SaturatorTest eonchild_ProcessorTest \
   eonchild_TriodePolarityTest eonchild_HostBypassTest eonchild_FeedbackRatioTest \
   eonchild_VariMuThumpTest eonchild_BlockSizeInvarianceTest eonchild_MixAlignmentTest \
+  eonchild_PresetManagerTest \
   --parallel 8
 ctest --test-dir build-release --output-on-failure
 ```
@@ -118,13 +126,14 @@ For macOS ZIP packaging and installation into `~/Library/Audio/Plug-Ins`, see
 
 ## Validation
 
-Verified on the current Release build (`0.1.0`):
+Verified on `0.1.0`. `ctest` was run on the hardware-panel UI build (Linux,
+GCC 13); `pluginval` and `auval` have not been re-run since that UI change:
 
-- **Offline DSP & processor test suite (`ctest`)**: `15/15` passed (WDF sanity,
+- **Offline DSP & processor test suite (`ctest`)**: `16/16` passed (WDF sanity,
   Koren slope, triode polarity and bias coupling, compressor feedforward/feedback
   and ratio accuracy, program timing, dry delay line, mix phase alignment,
   block-size invariance, vari-mu thump, host bypass, latency reporting, VU
-  calibration/ballistics).
+  calibration/ballistics, user preset save/load).
 - **VST3 (`pluginval --strictness-level 10`)**: Passed.
 - **AU (`pluginval --strictness-level 10`)**: Passed.
 - **Apple Audio Unit validation (`auval -v aufx Eonc EONA`)**: Passed on
@@ -144,6 +153,9 @@ Build dependencies fetched by CMake:
 - **`eon-platform` (`v0.1.8`)** (pinned in `cmake/Platform.cmake`)
 - **`melatonin_inspector`** (MIT; linked in Debug builds only, excluded from
   Release bundles)
+
+Bundled font: **Jost** Medium/SemiBold ([SIL Open Font License
+1.1](Assets/Fonts/OFL.txt)).
 
 ## Known limitations
 

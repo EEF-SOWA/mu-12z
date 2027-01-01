@@ -45,10 +45,15 @@ juce_add_plugin(eonchild
 
 juce_generate_juce_header(eonchild)
 
+juce_add_binary_data(eonchild_Assets SOURCES
+    Assets/Fonts/Jost-Medium.ttf
+    Assets/Fonts/Jost-SemiBold.ttf)
+
 target_sources(eonchild
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        Source/PresetManager.cpp
         Source/DSP/TubeSaturator.cpp
         Source/DSP/TriodeStage.cpp
         Source/DSP/Compressor.cpp
@@ -64,6 +69,7 @@ target_compile_definitions(eonchild
 target_link_libraries(eonchild
     PRIVATE
         eon_dsp
+        eonchild_Assets
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -209,6 +215,7 @@ eon_add_processor_test(eonchild_FeedbackRatioTest Tests/FeedbackRatioTest.cpp)
 eon_add_processor_test(eonchild_VariMuThumpTest Tests/VariMuThumpTest.cpp)
 eon_add_processor_test(eonchild_BlockSizeInvarianceTest Tests/BlockSizeInvarianceTest.cpp)
 eon_add_processor_test(eonchild_MixAlignmentTest Tests/MixAlignmentTest.cpp)
+eon_add_processor_test(eonchild_PresetManagerTest Tests/PresetManagerTest.cpp)
 
 enable_testing()
 add_test(NAME dsp_sanity COMMAND eonchild_DspTest)
@@ -226,3 +233,4 @@ add_test(NAME feedback_ratio COMMAND eonchild_FeedbackRatioTest)
 add_test(NAME vari_mu_thump COMMAND eonchild_VariMuThumpTest)
 add_test(NAME block_size_invariance COMMAND eonchild_BlockSizeInvarianceTest)
 add_test(NAME mix_alignment COMMAND eonchild_MixAlignmentTest)
+add_test(NAME preset_manager COMMAND eonchild_PresetManagerTest)

@@ -37,33 +37,38 @@ MU-12Z는 EON Audio에서 개발한 배리어블-뮤(variable-mu) 진공관 컴�
 
 | 섹션 | 컨트롤 | 기능 |
 | --- | --- | --- |
-| **Dynamics (Hero)** | THRESHOLD | 컴프레션 개시 레벨 (`-60.0` ~ `0.0 dB`) |
-| | RATIO | 컴프레션 기울기 (`1.0:1` ~ `20.0:1`) |
+| **Hero** | INPUT | 프리 컴프레서 / 진공관 입력 게인 (`-24.0` ~ `+24.0 dB`) |
+| | THRESHOLD | 컴프레션 개시 레벨 (`-60.0` ~ `0.0 dB`) |
+| | GAIN REDUCTION | 중앙 대형 미터. 항상 전체 게인 리덕션을 표시하며, 아래 PEAK 수치는 클릭하면 초기화 |
+| | TIME CONSTANT | `C`(커스텀 어택/릴리스) 또는 Fairchild 프리셋 `1`–`6`, 7단 로터리 |
+| | OUTPUT | 최종 메이크업 트림 (`-24.0` ~ `+24.0 dB`) |
+| **Compressor** | RATIO | 컴프레션 기울기 (`1.0:1` ~ `20.0:1`) |
 | | ATTACK | 엔벨로프 상승 시간 (`0.1` ~ `100.0 ms`, Custom 타임 상수에서 활성) |
 | | RELEASE | 엔벨로프 회복 시간 (`10` ~ `1000 ms`, Custom 타임 상수에서 활성) |
 | | KNEE | 소프트-니 폭 (`0.0` ~ `24.0 dB`) |
-| **Tube Stage** | INPUT | 프리 컴프레서 / 진공관 입력 게인 (`-24.0` ~ `+24.0 dB`) |
-| | DRIVE | 진공관 스테이지 그리드 드라이브 (`0.0` ~ `24.0 dB`) |
-| | BIAS DRIVE | 캐소드 정지 동작점 (`0%` cold/odd ~ `100%` hot/even) |
+| **Tube Stage** | DRIVE | 진공관 스테이지 그리드 드라이브 (`0.0` ~ `24.0 dB`) |
+| | BIAS | 캐소드 정지 동작점 (`0%` cold/odd ~ `100%` hot/even) |
 | | HARMONICS | 2차 / 3차 배음 밸런스 (`0%` ~ `100%`) |
 | | BRIGHTNESS | 포스트 진공관 스펙트럼 틸트 (`0%` ~ `100%`) |
-| **Utility Trims** | MIX | 레이턴시 정렬 드라이/웻 패럴렐 블렌드 (`0%` ~ `100%`) |
-| | OUTPUT | 최종 메이크업 트림 (`-24.0` ~ `+24.0 dB`) |
-| | LOOK AHEAD | 예측 디텍터 지연 (`0.0` ~ `20.0 ms`, 피드포워드 모드 전용) |
-| | S-CHAIN HPF | 디텍터 사이드체인 하이패스 컷오프 (`20` ~ `500 Hz`) |
-| **Mode Switches** | O/SAMPLE | 선형 위상 FIR 오버샘플링 배율 (`1x`, `2x`, `4x`, `8x`) |
-| | CIRCUIT | `Tube (WDF)` 3극관 모델 또는 `Fast` 웨이브셰이퍼 |
-| | DETECTOR | `Feedback`(vari-mu) 또는 `Feedforward` 사이드체인 토폴로지 |
-| | TIME CONST | `Custom` 어택/릴리스 또는 Fairchild 프리셋 `1`–`6` |
-| | LINK | `Left/Right`, `Linked`, `Lat/Ver`(M/S) 디텍터 링크 |
-| | METER MODE | 스테레오 L/R VU 미터 쌍의 표시 항목 선택 (`Input`, `Output`, `Gain Reduction`; 중앙 히어로 VU는 항상 전체 Gain Reduction 모니터링) |
+| | MIX | 레이턴시 정렬 드라이/웻 패럴렐 블렌드 (`0%` ~ `100%`) |
+| **하단 스위치** | DETECTOR | `FEEDBACK`(vari-mu) 또는 `FORWARD`(피드포워드) 사이드체인 토폴로지 |
+| | CIRCUIT | `TUBE`(WDF 3극관 모델) 또는 `FAST`(웨이브셰이퍼) |
 | | IRON | 출력 트랜스포머 스테이지 (`Off` / `On`) |
-| | BYPASS | 레이턴시 보상 하드웨어 바이패스 |
-| **Toolbar** | `<` `>` / Preset | 내장 팩토리 프리셋 7종 순차 탐색 |
-| | UNDO / REDO / A/B | 제스처 단위 상태 실행 취소/다시 실행 및 A/B 스냅샷 비교 |
+| | LINK | `L/R`, `LINKED`, `L/V`(Lateral/Vertical, M/S) 디텍터 링크 |
+| | O/SAMPLE | 선형 위상 FIR 오버샘플링 배율 (`1x`, `2x`, `4x`, `8x`) |
+| | METER | 좌우 VU 미터 쌍의 표시 항목 (`IN`, `OUT`, `GR`) |
+| | BYPASS | 레이턴시 보상 하드웨어 바이패스. 레버가 `IN`일 때 램프가 켜짐 |
+| **하단 트림** | S-CHAIN HPF | 디텍터 사이드체인 하이패스 컷오프 (`20` ~ `500 Hz`) |
+| | LOOK AHEAD | 예측 디텍터 지연 (`0.0` ~ `20.0 ms`, 피드포워드 모드 전용) |
+| **Toolbar** | `‹` `›` | 내장 팩토리 프리셋 7종 순차 탐색 |
+| | 프리셋 이름 | 클릭하면 프리셋 메뉴: 팩토리/사용자 프리셋, Save As, Delete, 폴더 열기 |
+| | UNDO / REDO | 제스처 단위 상태 실행 취소/다시 실행 |
+| | A / B / COPY TO | 두 설정 비교. 켜진 버튼이 활성 슬롯이며, COPY TO는 활성 설정을 반대쪽에 복사 |
 | | SCALE | 에디터 창 배율 (`90%`, `100%`, `110%`, `125%`) |
 
-노브를 더블클릭하면 기본값으로 초기화되며, `Shift` 키를 누른 채 드래그하면 미세 조정이 가능합니다. 수치 표시부를 클릭해 정확한 값을 직접 입력할 수도 있습니다.
+노브를 더블클릭하면 기본값으로 초기화되며, `Shift` 키를 누른 채 드래그하면 미세 조정이 가능합니다. 수치 표시부를 클릭해 정확한 값을 직접 입력할 수도 있습니다. 스위치는 클릭하면 전환되고, 로터리 스위치는 원하는 위치의 글자를 클릭하거나 드래그합니다.
+
+사용자 프리셋은 `EON Audio/MU-12Z/Presets/*.xml`에 저장됩니다(macOS `~/Library`, Windows `%APPDATA%` 아래).
 
 ## 빌드 및 테스트
 
@@ -78,6 +83,7 @@ cmake --build build-release --target \
   eonchild_DryDelayLineTest eonchild_SaturatorTest eonchild_ProcessorTest \
   eonchild_TriodePolarityTest eonchild_HostBypassTest eonchild_FeedbackRatioTest \
   eonchild_VariMuThumpTest eonchild_BlockSizeInvarianceTest eonchild_MixAlignmentTest \
+  eonchild_PresetManagerTest \
   --parallel 8
 ctest --test-dir build-release --output-on-failure
 ```
@@ -93,9 +99,9 @@ macOS ZIP 패키징 및 `~/Library/Audio/Plug-Ins` 설치 방법은 [Packaging/R
 
 ## 검증
 
-현재 Release 빌드(`0.1.0`)에서 검증된 결과입니다.
+`0.1.0`에서 검증된 결과입니다. `ctest`는 하드웨어 패널 UI 빌드(Linux, GCC 13)에서 실행했고, `pluginval`과 `auval`은 이 UI로 바뀐 뒤 아직 다시 실행하지 않았습니다.
 
-- **오프라인 DSP 및 프로세서 테스트 스위트 (`ctest`)**: `15/15` 통과 (WDF 정상성, Koren 기울기, 3극관 극성 및 바이어스 커플링, 컴프레서 피드포워드/피드백 및 레이시오 정확도, 프로그램 타이밍, 드라이 딜레이 라인, 믹스 위상 정렬, 블록 크기 불변성, vari-mu thump, 호스트 바이패스, 레이턴시 보고, VU 캘리브레이션/발리스틱).
+- **오프라인 DSP 및 프로세서 테스트 스위트 (`ctest`)**: `16/16` 통과 (WDF 정상성, Koren 기울기, 3극관 극성 및 바이어스 커플링, 컴프레서 피드포워드/피드백 및 레이시오 정확도, 프로그램 타이밍, 드라이 딜레이 라인, 믹스 위상 정렬, 블록 크기 불변성, vari-mu thump, 호스트 바이패스, 레이턴시 보고, VU 캘리브레이션/발리스틱, 사용자 프리셋 저장/불러오기).
 - **VST3 (`pluginval --strictness-level 10`)**: 통과.
 - **AU (`pluginval --strictness-level 10`)**: 통과.
 - **Apple Audio Unit 검증 (`auval -v aufx Eonc EONA`)**: MU-12Z 빌드로 통과 (2026-12-31, `EONA`).
@@ -111,6 +117,8 @@ CMake로 내려받는 빌드 의존성:
 - **JUCE 9.0.2** (`CMakeLists.txt`에 아카이브 고정; GNU AGPLv3 라이선스 하에 사용)
 - **`eon-platform` (`v0.1.8`)** (`cmake/Platform.cmake`에 고정)
 - **`melatonin_inspector`** (MIT; Debug 빌드에만 링크되며 Release 번들에서는 제외)
+
+번들 글꼴: **Jost** Medium/SemiBold ([SIL Open Font License 1.1](Assets/Fonts/OFL.txt)).
 
 ## 알려진 제한 사항
 

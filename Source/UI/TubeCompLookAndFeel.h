@@ -1,11 +1,11 @@
 #pragma once
 
-#include <array>
+#include <vector>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace TubeCompTokens
 {
-    // Spacing tokens (strict 4px multiples; labelGap <= 6px).
+    // Spacing tokens (strict 4px multiples).
     constexpr int space4   = 4;
     constexpr int space8   = 8;
     constexpr int space12  = 12;
@@ -14,55 +14,96 @@ namespace TubeCompTokens
     constexpr int space32  = 32;
     constexpr int labelGap = 4;
 
-    // Corner radii (small controls, medium bays/meters, large faceplate).
-    constexpr float radiusSmall  = 4.0f;
+    // Corner radii (small controls, meter bezel, faceplate).
+    constexpr float radiusSmall  = 3.0f;
     constexpr float radiusMedium = 8.0f;
-    constexpr float radiusLarge  = 12.0f;
+    constexpr float radiusLarge  = 5.0f;
 
-    // Type scale (4 steps; all key labels and values >= 10.5 px).
-    constexpr float fontCaption = 10.5f;
-    constexpr float fontLabel   = 11.5f;
-    constexpr float fontSection = 13.0f;
-    constexpr float fontTitle   = 20.0f;
+    // Type scale, in em pixels (nothing on the panel is printed below 12 px).
+    constexpr float fontLabel   = 12.0f;
+    constexpr float fontValue   = 13.0f;
+    constexpr float fontSection = 14.0f;
+    constexpr float fontTitle   = 28.0f;
 
-    // Unified 45-degree top-left light direction (JUCE angle: 0 = 12 o'clock,
-    // clockwise positive, so -pi/4 = 10:30 / upper-left).
+    // Knob body diameters relative to the hero row, and the share of its dial a
+    // standard or trim body fills inside the printed ticks.
+    constexpr float tierStandard  = 0.62f;
+    constexpr float tierTrim      = 0.42f;
+    constexpr float knobBodyRatio = 0.72f;
+    // A hero dial is its body times heroTickRatio plus room for the numerals.
+    constexpr float heroTickRatio = 1.20f;
+    constexpr int numeralHeight   = 15;
+    constexpr int numeralWidth    = 28;
+
+    // One lamp above and to the left (JUCE angle: 0 = 12 o'clock, clockwise).
     constexpr float lightAngleRadians = -0.78539816f;
 
-    // Warm vintage tube-panel color family.
-    inline const juce::Colour chassisDark        { 0xff100f0d };
-    inline const juce::Colour panelTop           { 0xff2b2926 };
-    inline const juce::Colour panelBottom        { 0xff171614 };
-    inline const juce::Colour heroBayTop         { 0xff22201d };
-    inline const juce::Colour heroBayBottom      { 0xff181614 };
-    inline const juce::Colour recessTop          { 0xff131210 };
-    inline const juce::Colour recessBottom       { 0xff0d0c0b };
+    // Rack surround and toolbar.
+    inline const juce::Colour chassis          { 0xff1a1d1b };
+    inline const juce::Colour controlFill      { 0xff2a2e2b };
+    inline const juce::Colour controlFillHover { 0xff363b37 };
+    inline const juce::Colour controlFillOn    { 0xff4c534e };
+    inline const juce::Colour controlDisabled  { 0xff7b827d };
 
-    inline const juce::Colour controlFill        { 0xff1f1d1a };
-    inline const juce::Colour controlFillHover   { 0xff2c2823 };
-    inline const juce::Colour controlFillActive  { 0xff332c22 };
-    inline const juce::Colour controlBorder      { 0xff524b41 };
-    inline const juce::Colour controlBorderHover { 0xff8f7c5e };
-    inline const juce::Colour knobBodyDark       { 0xff080807 };
-    inline const juce::Colour plateCream         { 0xffe8dec4 };
-    inline const juce::Colour switchCream        { 0xffd9cfb8 };
+    // Grey-green hammertone enamel with white engraving filled in.
+    inline const juce::Colour enamelLight      { 0xff61706a };
+    inline const juce::Colour enamelDark       { 0xff4b5953 };
+    inline const juce::Colour legend           { 0xfff7f5ec };
 
-    inline const juce::Colour creamText          { 0xfff4ead0 };
-    inline const juce::Colour dimText            { 0xffc6b89e };
-    inline const juce::Colour mutedText          { 0xff8d8373 };
-    inline const juce::Colour plateInk           { 0xff241e1a };
-    inline const juce::Colour plateSubInk        { 0xff493f36 };
+    // Meter face, black phenolic parts and the single red jewel.
+    inline const juce::Colour meterFace        { 0xfff4ebd2 };
+    inline const juce::Colour meterFaceShade   { 0xffdccda6 };
+    inline const juce::Colour meterInk         { 0xff25211a };
+    inline const juce::Colour meterRed         { 0xffa62a1c };
+    inline const juce::Colour phenolic         { 0xff121312 };
+    inline const juce::Colour jewelRed         { 0xffe8311f };
 
-    // Single accent (warm brass, <= 10% screen area) + semantic alert (red).
-    inline const juce::Colour accentBrass        { 0xffd8ad5e };
-    inline const juce::Colour semanticAlert      { 0xffc94c38 };
+    /** Bundled Jost at an em height in pixels, lightly tracked like engraving. */
+    juce::Font panelFont (float emHeight, bool strong = true);
 }
 
 /**
-    Hardware-panel look, styled after Fairchild-670-class hybrid tube gear:
-    warm graphite-bakelite faceplate, turned black knurled knobs in three
-    hierarchy tiers (hero ring dial, standard, utility), warm charcoal hardware
-    toolbar controls, and a cream bat-handle bypass switch with status LED.
+    A slider drawn as panel hardware: a fluted knob, or a switch for a choice
+    parameter (two positions make a lever, more make a stepped rotary).
+    Shift-drag is fine control; clicking a switch throws it.
+*/
+class PanelSlider : public juce::Slider
+{
+public:
+    PanelSlider();
+
+    /** One legend per position; a lever prints the first below and the second above. */
+    void setSwitchPositions (const juce::StringArray& legends, float sweepDegrees = 0.0f);
+    bool isSwitch() const noexcept { return ! positions.isEmpty(); }
+    bool isLever() const noexcept  { return positions.size() == 2; }
+    const juce::StringArray& getPositions() const noexcept { return positions; }
+
+    /** Values printed around a hero knob. */
+    void setScaleValues (std::vector<double> values) { scaleValues = std::move (values); }
+    const std::vector<double>& getScaleValues() const noexcept { return scaleValues; }
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void focusGained (FocusChangeType) override;
+
+    /** True while focused from the keyboard; a mouse click needs no ring. */
+    bool showsFocusRing() const { return focusFromKeyboard && hasKeyboardFocus (true); }
+
+private:
+    int positionAt (juce::Point<float>) const;
+
+    juce::StringArray positions;
+    std::vector<double> scaleValues;
+    juce::Point<float> dragStart;
+    bool gestureActive = false;
+    bool focusFromKeyboard = false;
+};
+
+/**
+    Hardware look after 1950s broadcast tube gear: hammertone enamel panel,
+    engraved white legends, fluted black bakelite knobs, chrome bat levers and
+    chicken-head selectors.
 
     The surface is an original EON design that borrows the era's visual
     grammar without reproducing a commercial product's faceplate, logo, or
@@ -72,31 +113,6 @@ class TubeCompLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     TubeCompLookAndFeel();
-
-    /** Hero ring-dial style used for primary controls (THRESHOLD, RATIO). */
-    void setRingDialStyle (juce::Slider* slider, bool shouldBeRingDial);
-
-    /** Sets the printed sweep for a control in degrees (0 = 12 o'clock). */
-    void setPrintedSweep (juce::Slider* slider, float startDegrees, float endDegrees);
-
-    void drawRingDial (juce::Graphics&, juce::Rectangle<float> bounds,
-                       juce::Point<float> centre, float outerRadius, float angle,
-                       float rotaryStartAngle, float rotaryEndAngle, juce::Slider&);
-
-    /** Resolves the sweep for a slider, falling back to the host-provided
-        rotary angles when no printed sweep was registered. */
-    void getSweep (const juce::Slider&, float rotaryStartAngle, float rotaryEndAngle,
-                   float& startRadians, float& endRadians) const;
-
-    void drawPrintedScale (juce::Graphics&, juce::Point<float> centre, float innerRadius,
-                           float outerRadius, int numFences, float startRadians,
-                           float endRadians, bool numbered, float alpha);
-
-    /** Draws a turned cylindrical bakelite knob sharing the panel's single
-        45-degree upper-left light source. */
-    void drawTurnedKnob (juce::Graphics&, juce::Point<float> centre, float radius,
-                         float pointerAngle, float lightAngle, float rimRatio,
-                         bool tallBody, bool highlighted, bool active, bool enabled);
 
     void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height,
                            float sliderPosProportional, float rotaryStartAngle,
@@ -114,6 +130,7 @@ public:
                          bool shouldDrawButtonAsHighlighted,
                          bool shouldDrawButtonAsDown) override;
 
+    /** The bypass lever with its pilot jewel. */
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&,
                            bool shouldDrawButtonAsHighlighted,
                            bool shouldDrawButtonAsDown) override;
@@ -124,18 +141,15 @@ public:
 
     void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override;
 
-    juce::Font getLabelFont (juce::Label&) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
     juce::Font getPopupMenuFont() override;
+    void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area,
+                                     const juce::String& sectionName) override;
+    juce::Font getAlertWindowTitleFont() override;
+    juce::Font getAlertWindowMessageFont() override;
+    juce::Font getAlertWindowFont() override;
 
-private:
-    struct Sweep
-    {
-        juce::Slider* slider = nullptr;
-        float start = 0.0f;
-        float end = 0.0f;
-    };
-
-    std::array<juce::Slider*, 8> ringDials {};
-    std::array<Sweep, 32> sweeps {};
+    juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> screenPos,
+                                           juce::Rectangle<int> parentArea) override;
+    void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
 };

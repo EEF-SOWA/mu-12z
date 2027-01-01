@@ -81,6 +81,7 @@ void TubeCompAudioProcessor::setCurrentProgram (int index)
     }
 
     currentProgram.store (index);
+    presets.clearCurrent();
 }
 
 const juce::String TubeCompAudioProcessor::getProgramName (int index)
@@ -638,6 +639,7 @@ void TubeCompAudioProcessor::setStateInformation (const void* data, int sizeInBy
             currentProgram.store (juce::jlimit (0, getNumPrograms() - 1, restoredProgram));
             restoredState.removeProperty (currentProgramProperty, nullptr);
             apvts.replaceState (restoredState);
+            presets.clearCurrent();
         }
 }
 
